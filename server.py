@@ -21,7 +21,17 @@ OUTPUT_DIR = BASE_DIR / "output"
 FILE_SAVE_DIR = BASE_DIR / "fileSave"
 VOICES_DIR = BASE_DIR / "voices"
 VOICES_META = VOICES_DIR / "meta.json"
+PAYOS_CONFIG = BASE_DIR / "payos_config.json"
 PORT = 8765
+
+
+def _load_payos_config():
+    if PAYOS_CONFIG.is_file():
+        try:
+            return json.loads(PAYOS_CONFIG.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+    return {}
 
 INPUT_DIR.mkdir(exist_ok=True)
 OUTPUT_DIR.mkdir(exist_ok=True)
@@ -254,6 +264,10 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/static-version":
             mtimes = [int(f.stat().st_mtime * 1000) for f in STATIC_DIR.iterdir() if f.is_file()]
             return self._send_json({"v": max(mtimes) if mtimes else 0})
+        if parsed.path == "/api/payos/config-status":
+            cfg = _load_payos_config()
+            ok = bool(cfg.get("clientId") and cfg.get("apiKey") and cfg.get("checksumKey"))
+            return self._send_json({"configured": ok})
         if parsed.path == "/api/health":
             model_ready = (BASE_DIR / "models" / "f5_vi" / "model_last.pt").is_file()
             return self._send_json({
@@ -391,9 +405,10 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
 
         if parsed.path == "/api/payos/create":
             try:
-                client_id = (payload.get("clientId") or "").strip()
-                api_key = (payload.get("apiKey") or "").strip()
-                checksum_key = (payload.get("checksumKey") or "").strip()
+                cfg = _load_payos_config()
+                client_id = (payload.get("clientId") or cfg.get("clientId") or "").strip()
+                api_key = (payload.get("apiKey") or cfg.get("apiKey") or "").strip()
+                checksum_key = (payload.get("checksumKey") or cfg.get("checksumKey") or "").strip()
                 if not client_id or not api_key or not checksum_key:
                     return self._send_json(
                         {"ok": False, "error": "Thiếu Client ID, API Key hoặc Checksum Key của PayOS."},
@@ -410,8 +425,9 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
 
         if parsed.path == "/api/payos/status":
             try:
-                client_id = (payload.get("clientId") or "").strip()
-                api_key = (payload.get("apiKey") or "").strip()
+                cfg = _load_payos_config()
+                client_id = (payload.get("clientId") or cfg.get("clientId") or "").strip()
+                api_key = (payload.get("apiKey") or cfg.get("apiKey") or "").strip()
                 order_code = payload.get("orderCode")
                 if not client_id or not api_key or not order_code:
                     return self._send_json({"ok": False, "error": "Thiếu thông tin kiểm tra đơn."}, 400)

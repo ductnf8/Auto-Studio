@@ -5,3 +5,4 @@ fileSave/
 input/
 __pycache__/
 *.pyc
+payos_config.json

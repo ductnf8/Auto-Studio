@@ -1038,15 +1038,18 @@
   const qrAmountDisplayEl = document.getElementById("qrAmountDisplay");
 
   let lastQrData = null;
+  let serverPayosReady = false;
 
   function updatePayosKeyState() {
-    const ok = payosClientIdEl.value.trim() && payosApiKeyEl.value.trim() && payosChecksumKeyEl.value.trim();
+    const localOk = payosClientIdEl.value.trim() && payosApiKeyEl.value.trim() && payosChecksumKeyEl.value.trim();
+    const ok = Boolean(localOk || serverPayosReady);
     payosKeyStateEl.textContent = ok ? "Đã cấu hình" : "Chưa nhập";
     payosKeyStateEl.className = ok ? "text-[11px] text-emerald-400" : "text-[11px] text-amber-400";
     if (!ok) payosKeyDetails.open = true;
+    else payosKeyDetails.open = false;
   }
 
-  function initPayosInputs() {
+  async function initPayosInputs() {
     payosClientIdEl.value = localStorage.getItem("tt_payos_cid") || "";
     payosApiKeyEl.value = localStorage.getItem("tt_payos_key") || "";
     payosChecksumKeyEl.value = localStorage.getItem("tt_payos_chk") || "";
@@ -1054,6 +1057,11 @@
     if (savedAmt) qrAmountEl.value = savedAmt;
     const savedDesc = localStorage.getItem("tt_qr_desc");
     if (savedDesc !== null) qrDescEl.value = savedDesc;
+    try {
+      const r = await fetch("/api/payos/config-status");
+      const d = await r.json();
+      serverPayosReady = Boolean(d.configured);
+    } catch (_) {}
     updatePayosKeyState();
   }
 
@@ -1094,7 +1102,7 @@
     const clientId = payosClientIdEl.value.trim();
     const apiKey = payosApiKeyEl.value.trim();
     const checksumKey = payosChecksumKeyEl.value.trim();
-    if (!clientId || !apiKey || !checksumKey) {
+    if (!serverPayosReady && (!clientId || !apiKey || !checksumKey)) {
       payosKeyDetails.open = true;
       showToast("Nhập đủ Client ID, API Key, Checksum Key của PayOS trước");
       return;
