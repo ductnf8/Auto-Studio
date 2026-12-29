@@ -679,12 +679,23 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                 duration = max(10.0, min(90.0, float(payload.get("duration", 30))))
                 convert_to_adam = bool(payload.get("convertToAdam", False))
                 pitch_shift = int(payload.get("pitchShift", 0))
+                ref_strength = max(0.15, min(0.90, float(payload.get("refStrength", 0.55))))
                 out_name = _sanitize_filename(payload.get("outputName") or "ai_song", fallback="ai_song")
 
                 job_id = f"songgen_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
                 job_dir = SING_DIR / job_id
                 job_dir.mkdir(parents=True, exist_ok=True)
                 final_mp3 = job_dir / f"{out_name}.mp3"
+
+                ref_audio_path = None
+                ref_data = payload.get("refAudioData") or ""
+                if ref_data:
+                    _, b64 = ref_data.split(",", 1) if "," in ref_data else ("", ref_data)
+                    if b64:
+                        ref_name = os.path.basename(payload.get("refAudioName") or "ref.mp3")
+                        ref_ext = Path(ref_name).suffix.lower() or ".mp3"
+                        ref_audio_path = job_dir / f"upload_ref{ref_ext}"
+                        ref_audio_path.write_bytes(base64.b64decode(b64))
 
                 import singing_ai
                 singing_ai.generate_song_from_text(
@@ -696,6 +707,8 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                     steps=27,
                     convert_to_adam=convert_to_adam,
                     pitch_shift=pitch_shift,
+                    ref_audio_path=ref_audio_path,
+                    ref_strength=ref_strength,
                 )
                 return self._send_json({
                     "ok": True,

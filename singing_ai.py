@@ -177,12 +177,21 @@ def generate_song_from_text(
     steps: int = 27,
     convert_to_adam: bool = False,
     pitch_shift: int = 0,
+    ref_audio_path: Path | None = None,
+    ref_strength: float = 0.55,
 ) -> Path:
     """Generate a full song (melody + singing + beat) locally using ACE-Step on RTX GPU,
+    optionally conditioned on an uploaded MP3/MP4 reference song's melody/beat (audio2audio),
     and optionally convert the singing voice to Adam via Demucs + Seed-VC."""
     job_dir.mkdir(parents=True, exist_ok=True)
     raw_wav = job_dir / "acestep_raw.wav"
     _, env = _ffmpeg_env()
+
+    ref_wav_arg = ""
+    if ref_audio_path is not None and ref_audio_path.is_file():
+        ref_wav = job_dir / "ref_music.wav"
+        _to_wav(ref_audio_path, ref_wav, sr=44100, channels=2)
+        ref_wav_arg = str(ref_wav)
 
     runner = BASE_DIR / "ace_step_runner.py"
     cmd = [
@@ -191,6 +200,8 @@ def generate_song_from_text(
         "--lyrics", lyrics.strip(),
         "--duration", str(float(duration)),
         "--steps", str(int(steps)),
+        "--ref_audio", ref_wav_arg,
+        "--ref_strength", str(float(ref_strength)),
         "--output", str(raw_wav),
     ]
     res = subprocess.run(cmd, cwd=str(BASE_DIR), env=env, capture_output=True, text=True)

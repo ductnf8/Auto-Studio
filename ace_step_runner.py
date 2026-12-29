@@ -12,6 +12,8 @@ def main():
     parser.add_argument("--lyrics", type=str, required=True)
     parser.add_argument("--duration", type=float, default=30.0)
     parser.add_argument("--steps", type=int, default=27)
+    parser.add_argument("--ref_audio", type=str, default="")
+    parser.add_argument("--ref_strength", type=float, default=0.55)
     parser.add_argument("--output", type=str, required=True)
     args = parser.parse_args()
 
@@ -35,6 +37,7 @@ def main():
         overlapped_decode=True,
     )
 
+    use_ref = bool(args.ref_audio and Path(args.ref_audio).is_file())
     pipe(
         audio_duration=float(args.duration),
         prompt=args.prompt,
@@ -50,6 +53,9 @@ def main():
         use_erg_tag=True,
         use_erg_lyric=True,
         use_erg_diffusion=True,
+        audio2audio_enable=use_ref,
+        ref_audio_input=args.ref_audio if use_ref else None,
+        ref_audio_strength=float(args.ref_strength),
         save_path=args.output,
     )
 

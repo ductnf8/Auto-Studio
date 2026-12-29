@@ -2195,7 +2195,35 @@
   const t2sResultBox = document.getElementById("t2sResultBox");
   const t2sPlayer = document.getElementById("t2sPlayer");
   const t2sDownload = document.getElementById("t2sDownload");
+  const t2sRefAudioInput = document.getElementById("t2sRefAudioInput");
+  const t2sRefAudioLabel = document.getElementById("t2sRefAudioLabel");
+  const btnClearT2sRef = document.getElementById("btnClearT2sRef");
+  const t2sRefStrengthRow = document.getElementById("t2sRefStrengthRow");
+  const t2sRefStrengthEl = document.getElementById("t2sRefStrength");
+  const t2sRefStrengthValEl = document.getElementById("t2sRefStrengthVal");
   let songDurationSec = 30;
+  let t2sRefAudioFile = null;
+
+  t2sRefAudioInput.addEventListener("change", (e) => {
+    if (e.target.files && e.target.files[0]) {
+      t2sRefAudioFile = e.target.files[0];
+      t2sRefAudioLabel.textContent = t2sRefAudioFile.name;
+      btnClearT2sRef.classList.remove("hidden");
+      t2sRefStrengthRow.classList.remove("hidden");
+    }
+  });
+
+  btnClearT2sRef.addEventListener("click", () => {
+    t2sRefAudioFile = null;
+    t2sRefAudioInput.value = "";
+    t2sRefAudioLabel.textContent = "Chọn MP3 / MP4 nhạc gốc (tùy chọn)";
+    btnClearT2sRef.classList.add("hidden");
+    t2sRefStrengthRow.classList.add("hidden");
+  });
+
+  t2sRefStrengthEl.addEventListener("input", () => {
+    t2sRefStrengthValEl.textContent = `${t2sRefStrengthEl.value}%`;
+  });
 
   // Restore saved lyrics
   const savedLyrics = localStorage.getItem("tt_song_lyrics");
@@ -2249,16 +2277,22 @@
     btnGenSongFromText.disabled = true;
     btnGenSongFromText.textContent = toAdam ? "Đang sáng tác & đổi giọng Adam..." : "Đang sáng tác bài hát (GPU)...";
     try {
+      const body = {
+        lyrics,
+        stylePrompt: songStylePromptEl.value.trim(),
+        duration: songDurationSec,
+        convertToAdam: toAdam,
+        refStrength: Number(t2sRefStrengthEl.value) / 100,
+        outputName: document.getElementById("t2sOutputName").value.trim() || "bai_hat_ai",
+      };
+      if (t2sRefAudioFile) {
+        body.refAudioData = await readFileAsDataUrl(t2sRefAudioFile);
+        body.refAudioName = t2sRefAudioFile.name;
+      }
       const res = await fetch("/api/sing/text-to-song", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lyrics,
-          stylePrompt: songStylePromptEl.value.trim(),
-          duration: songDurationSec,
-          convertToAdam: toAdam,
-          outputName: document.getElementById("t2sOutputName").value.trim() || "bai_hat_ai",
-        }),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
       if (!data.ok) {

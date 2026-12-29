@@ -539,8 +539,35 @@
         </div>
       </div>
 
-      <!-- Right: Style & Settings -->
+      <!-- Right: Reference Music, Style & Settings -->
       <aside class="p-6 flex flex-col gap-4 bg-studio-bg/40">
+        <!-- Reference MP3/MP4 Music Upload (Audio2Audio / Nhạc chế theo bài gốc) -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="label-xs">File nhạc mẫu (MP3 / MP4)</span>
+            <span class="info-btn tip-right" data-tip="Chọn bài gốc (VD: Lệ Lưu Ly.mp4) để AI hát lời chế mới theo đúng giai điệu & nhạc nền bài đó. Để trống nếu muốn AI tự sáng tác nhạc mới.">
+              <i data-lucide="info" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-dashed border-cyan-400/35 bg-cyan-500/10 hover:bg-cyan-500/15 cursor-pointer text-xs text-cyan-200 transition-colors truncate">
+              <input type="file" id="t2sRefAudioInput" accept="audio/*,video/*,.mp4,.mov,.mkv,.webm,.mp3,.wav,.m4a" hidden />
+              <i data-lucide="music" class="w-4 h-4 shrink-0"></i>
+              <span id="t2sRefAudioLabel" class="truncate">Chọn MP3 / MP4 nhạc gốc (tùy chọn)</span>
+            </label>
+            <button type="button" id="btnClearT2sRef" class="hidden p-2 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10" title="Bỏ file nhạc mẫu">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div id="t2sRefStrengthRow" class="hidden space-y-1 pt-1">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-zinc-400">Độ bám nhạc gốc</span>
+              <span id="t2sRefStrengthVal" class="text-cyan-300 font-semibold tabular-nums">55%</span>
+            </div>
+            <input type="range" id="t2sRefStrength" min="20" max="85" step="5" value="55" />
+          </div>
+        </div>
+
         <div class="space-y-2">
           <span class="label-xs">Phong cách nhạc</span>
           <div class="flex flex-wrap gap-1.5">
@@ -563,7 +590,7 @@
         </div>
 
         <label class="flex items-center gap-2.5 cursor-pointer select-none text-xs text-zinc-200 p-3 rounded-xl bg-zinc-950/70 border border-white/[0.07]">
-          <input type="checkbox" id="songConvertAdam" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+          <input type="checkbox" id="songConvertAdam" checked class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
           <span>Tự động đổi giọng hát sang Adam</span>
           <span class="info-btn tip-right ml-auto" data-tip="Sau khi sáng tác xong bài hát, tự động tách giọng và đổi sang giọng Adam (mất thêm ~15 giây).">
             <i data-lucide="info" class="w-3.5 h-3.5"></i>
