@@ -166,3 +166,63 @@ def mix_vocal_and_beat(
     if res.returncode != 0:
         raise RuntimeError(f"FFmpeg mix nhạc lỗi: {res.stderr[-240:]}")
     return out_mp3
+
+
+def generate_song_from_text(
+    lyrics: str,
+    style_prompt: str,
+    job_dir: Path,
+    out_mp3: Path,
+    duration: float = 30.0,
+    steps: int = 27,
+    convert_to_adam: bool = False,
+    pitch_shift: int = 0,
+) -> Path:
+    """Generate a full song (melody + singing + beat) locally using ACE-Step on RTX GPU,
+    and optionally convert the singing voice to Adam via Demucs + Seed-VC."""
+    job_dir.mkdir(parents=True, exist_ok=True)
+    raw_wav = job_dir / "acestep_raw.wav"
+    _, env = _ffmpeg_env()
+
+    runner = BASE_DIR / "ace_step_runner.py"
+    cmd = [
+        sys.executable, str(runner),
+        "--prompt", style_prompt.strip() or "vietnamese pop, male vocal, emotional, melodic",
+        "--lyrics", lyrics.strip(),
+        "--duration", str(float(duration)),
+        "--steps", str(int(steps)),
+        "--output", str(raw_wav),
+    ]
+    res = subprocess.run(cmd, cwd=str(BASE_DIR), env=env, capture_output=True, text=True)
+    if res.returncode != 0 or not raw_wav.is_file():
+        raise RuntimeError(f"ACE-Step tạo bài hát lỗi: {(res.stderr or res.stdout)[-400:]}")
+
+    if not convert_to_adam:
+        _to_mp3(raw_wav, out_mp3)
+        return out_mp3
+
+    # Optional 1-click Adam voice conversion on the generated song
+    target_voice = VOICES_DIR / "adam.wav"
+    if not target_voice.is_file():
+        _to_mp3(raw_wav, out_mp3)
+        return out_mp3
+
+    separate_song(raw_wav, job_dir)
+    adam_vocal = job_dir / "adam_vocal.wav"
+    convert_singing_voice(
+        source_vocal=job_dir / "vocals.wav",
+        target_voice=target_voice,
+        out_wav=adam_vocal,
+        pitch_shift=pitch_shift,
+        auto_f0=True,
+        diffusion_steps=25,
+    )
+    mix_vocal_and_beat(
+        vocal_wav=adam_vocal,
+        beat_path=job_dir / "beat.wav",
+        out_mp3=out_mp3,
+        vocal_db=1.0,
+        beat_db=-1.5,
+        reverb=True,
+    )
+    return out_mp3

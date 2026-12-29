@@ -670,6 +670,41 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
             except Exception as exc:
                 return self._send_json({"ok": False, "error": str(exc)}, 500)
 
+        if parsed.path == "/api/sing/text-to-song":
+            try:
+                lyrics = (payload.get("lyrics") or "").strip()
+                if not lyrics:
+                    return self._send_json({"ok": False, "error": "Vui lòng nhập lời bài hát."}, 400)
+                style_prompt = (payload.get("stylePrompt") or "vietnamese pop, male vocal, emotional, melodic").strip()
+                duration = max(10.0, min(90.0, float(payload.get("duration", 30))))
+                convert_to_adam = bool(payload.get("convertToAdam", False))
+                pitch_shift = int(payload.get("pitchShift", 0))
+                out_name = _sanitize_filename(payload.get("outputName") or "ai_song", fallback="ai_song")
+
+                job_id = f"songgen_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+                job_dir = SING_DIR / job_id
+                job_dir.mkdir(parents=True, exist_ok=True)
+                final_mp3 = job_dir / f"{out_name}.mp3"
+
+                import singing_ai
+                singing_ai.generate_song_from_text(
+                    lyrics=lyrics,
+                    style_prompt=style_prompt,
+                    job_dir=job_dir,
+                    out_mp3=final_mp3,
+                    duration=duration,
+                    steps=27,
+                    convert_to_adam=convert_to_adam,
+                    pitch_shift=pitch_shift,
+                )
+                return self._send_json({
+                    "ok": True,
+                    "filename": final_mp3.name,
+                    "url": f"/sing-file/{job_id}/{final_mp3.name}",
+                })
+            except Exception as exc:
+                return self._send_json({"ok": False, "error": str(exc)}, 500)
+
         if parsed.path == "/api/sing/separate":
             try:
                 audio_data = payload.get("audioData", "")

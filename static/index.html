@@ -501,9 +501,89 @@
           </section>
       </main>
 
-  <!-- TAB 4: AI SINGING / COVER STUDIO (Demucs + Seed-VC Local GPU) -->
+  <!-- TAB 4: AI SINGING / COVER STUDIO (ACE-Step Text-to-Song + Demucs + Seed-VC Local GPU) -->
   <main class="hidden flex-1 flex-col px-20 py-5 gap-4 overflow-y-auto canvas-stage" id="tabSing">
-    <div class="w-full bg-studio-panel border border-white/[0.08] rounded-2xl grid grid-cols-2 overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+    <div class="flex items-center justify-between">
+      <div class="seg-group grid-cols-2 w-full max-w-md" id="singModeSeg">
+        <button class="seg-btn active py-2" data-sing-mode="text2song">Tạo bài từ Text (Local AI)</button>
+        <button class="seg-btn py-2" data-sing-mode="cover">Cover / Tách Beat</button>
+      </div>
+      <span class="text-xs text-zinc-500">100% Local RTX GPU • Free vô hạn</span>
+    </div>
+
+    <!-- MODE A: TEXT TO SONG (ACE-STEP LOCAL) -->
+    <div id="singText2SongPanel" class="w-full bg-studio-panel border border-white/[0.08] rounded-2xl grid grid-cols-[1fr_420px] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+      <!-- Left: Lyrics -->
+      <div class="p-6 flex flex-col gap-3 border-r border-white/[0.07]">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-base font-semibold text-white">Lời bài hát</span>
+            <span class="info-btn" data-tip="Nhập lời bài hát (có thể dùng thẻ [verse], [chorus], [bridge]). AI sẽ tự sáng tác giai điệu, nhạc nền và hát trực tiếp trên RTX 4060.">
+              <i data-lucide="info" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" class="emo-chip song-tag" data-tag="[verse]">[verse]</button>
+            <button type="button" class="emo-chip song-tag" data-tag="[chorus]">[chorus]</button>
+            <button type="button" class="emo-chip song-tag" data-tag="[bridge]">[bridge]</button>
+          </div>
+        </div>
+        <textarea id="songLyrics" class="field flex-1 min-h-[280px] text-[15px] leading-relaxed p-4 resize-none" placeholder="[verse]&#10;Nhập lời bài hát của bạn vào đây...&#10;&#10;[chorus]&#10;Điệp khúc bắt tai..."></textarea>
+
+        <div id="t2sResultBox" class="hidden flex items-center gap-3 p-3 rounded-xl bg-zinc-950 border border-white/[0.08]">
+          <audio id="t2sPlayer" controls class="flex-1 h-9"></audio>
+          <a id="t2sDownload" class="inline-flex items-center gap-2 py-2 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold transition-colors" download>
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Tải MP3</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Right: Style & Settings -->
+      <aside class="p-6 flex flex-col gap-4 bg-studio-bg/40">
+        <div class="space-y-2">
+          <span class="label-xs">Phong cách nhạc</span>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" class="emo-chip style-preset" data-style="vietnamese pop ballad, emotional male vocal, piano, strings, slow tempo">V-Pop Ballad</button>
+            <button type="button" class="emo-chip style-preset" data-style="tiktok vinahouse remix, upbeat electronic dance, strong bass, energetic male vocal">Remix TikTok</button>
+            <button type="button" class="emo-chip style-preset" data-style="vietnamese hip hop rap, deep male vocal, trap beat, catchy flow, 808 bass">Rap / Trap</button>
+            <button type="button" class="emo-chip style-preset" data-style="acoustic guitar pop, warm male vocal, chill indie, soft drums">Acoustic Chill</button>
+            <button type="button" class="emo-chip style-preset" data-style="upbeat pop dance, catchy melody, modern synth, energetic vocal">Pop Sôi động</button>
+          </div>
+          <textarea id="songStylePrompt" rows="2" class="field text-xs leading-relaxed" placeholder="Mô tả phong cách nhạc (tiếng Anh chuẩn hơn)...">vietnamese pop ballad, deep male vocal, emotional, piano, modern beat</textarea>
+        </div>
+
+        <div class="space-y-2">
+          <span class="label-xs">Thời lượng</span>
+          <div class="seg-group grid-cols-3" id="songDurationSeg">
+            <button class="seg-btn py-1.5" data-dur="20">20 giây</button>
+            <button class="seg-btn active py-1.5" data-dur="30">30 giây</button>
+            <button class="seg-btn py-1.5" data-dur="60">60 giây</button>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2.5 cursor-pointer select-none text-xs text-zinc-200 p-3 rounded-xl bg-zinc-950/70 border border-white/[0.07]">
+          <input type="checkbox" id="songConvertAdam" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+          <span>Tự động đổi giọng hát sang Adam</span>
+          <span class="info-btn tip-right ml-auto" data-tip="Sau khi sáng tác xong bài hát, tự động tách giọng và đổi sang giọng Adam (mất thêm ~15 giây).">
+            <i data-lucide="info" class="w-3.5 h-3.5"></i>
+          </span>
+        </label>
+
+        <div class="flex items-center gap-2.5">
+          <span class="text-xs text-zinc-400 shrink-0">Tên bài:</span>
+          <input type="text" id="t2sOutputName" class="field" value="bai_hat_ai" placeholder="ten_bai_hat" />
+        </div>
+
+        <button id="btnGenSongFromText" class="btn-white w-full justify-center py-2.5 text-[13px] mt-auto">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>Tạo bài hát (RTX GPU)</span>
+        </button>
+      </aside>
+    </div>
+
+    <!-- MODE B: COVER / SEPARATE BEAT -->
+    <div id="singCoverPanel" class="hidden w-full bg-studio-panel border border-white/[0.08] rounded-2xl grid grid-cols-2 overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
 
       <!-- Step 1: Separate Beat & Vocal from Original Song -->
       <section class="p-6 flex flex-col gap-4 border-r border-white/[0.07]">

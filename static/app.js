@@ -2186,7 +2186,100 @@
     a.click();
   });
 
-  // ===== AI SINGING / COVER (DEMUCS + SEED-VC) =====
+  // ===== AI SINGING / TEXT-TO-SONG & COVER (ACE-STEP + DEMUCS + SEED-VC) =====
+  const singText2SongPanel = document.getElementById("singText2SongPanel");
+  const singCoverPanel = document.getElementById("singCoverPanel");
+  const songLyricsEl = document.getElementById("songLyrics");
+  const songStylePromptEl = document.getElementById("songStylePrompt");
+  const btnGenSongFromText = document.getElementById("btnGenSongFromText");
+  const t2sResultBox = document.getElementById("t2sResultBox");
+  const t2sPlayer = document.getElementById("t2sPlayer");
+  const t2sDownload = document.getElementById("t2sDownload");
+  let songDurationSec = 30;
+
+  // Restore saved lyrics
+  const savedLyrics = localStorage.getItem("tt_song_lyrics");
+  if (savedLyrics !== null) songLyricsEl.value = savedLyrics;
+  songLyricsEl.addEventListener("input", () => localStorage.setItem("tt_song_lyrics", songLyricsEl.value));
+
+  document.querySelectorAll("#singModeSeg .seg-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#singModeSeg .seg-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      const isT2S = b.dataset.singMode === "text2song";
+      singText2SongPanel.classList.toggle("hidden", !isT2S);
+      singCoverPanel.classList.toggle("hidden", isT2S);
+    })
+  );
+
+  document.querySelectorAll(".song-tag").forEach((b) =>
+    b.addEventListener("click", () => {
+      const tag = b.dataset.tag + "\n";
+      const pos = songLyricsEl.selectionStart ?? songLyricsEl.value.length;
+      const before = songLyricsEl.value.slice(0, pos);
+      const after = songLyricsEl.value.slice(pos);
+      const pre = before && !before.endsWith("\n") ? "\n\n" : "";
+      songLyricsEl.value = before + pre + tag + after;
+      songLyricsEl.focus();
+      songLyricsEl.dispatchEvent(new Event("input"));
+    })
+  );
+
+  document.querySelectorAll(".style-preset").forEach((b) =>
+    b.addEventListener("click", () => {
+      songStylePromptEl.value = b.dataset.style;
+    })
+  );
+
+  document.querySelectorAll("#songDurationSeg .seg-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#songDurationSeg .seg-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      songDurationSec = Number(b.dataset.dur || 30);
+    })
+  );
+
+  btnGenSongFromText.addEventListener("click", async () => {
+    const lyrics = songLyricsEl.value.trim();
+    if (!lyrics) {
+      showToast("Nhập lời bài hát trước");
+      return;
+    }
+    const toAdam = document.getElementById("songConvertAdam").checked;
+    btnGenSongFromText.disabled = true;
+    btnGenSongFromText.textContent = toAdam ? "Đang sáng tác & đổi giọng Adam..." : "Đang sáng tác bài hát (GPU)...";
+    try {
+      const res = await fetch("/api/sing/text-to-song", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lyrics,
+          stylePrompt: songStylePromptEl.value.trim(),
+          duration: songDurationSec,
+          convertToAdam: toAdam,
+          outputName: document.getElementById("t2sOutputName").value.trim() || "bai_hat_ai",
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(`Lỗi: ${data.error}`);
+      } else {
+        t2sPlayer.src = `${data.url}?t=${Date.now()}`;
+        t2sDownload.href = data.url;
+        t2sDownload.download = data.filename;
+        t2sResultBox.classList.remove("hidden");
+        t2sPlayer.play().catch(() => {});
+        showToast(`Đã tạo bài hát: ${data.filename}`);
+      }
+    } catch (_) {
+      showToast("Lỗi kết nối server tạo bài hát");
+    } finally {
+      btnGenSongFromText.disabled = false;
+      btnGenSongFromText.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i><span>Tạo bài hát (RTX GPU)</span>`;
+      if (window.lucide) lucide.createIcons();
+    }
+  });
+
   const singSongInput = document.getElementById("singSongInput");
   const singSongLabel = document.getElementById("singSongLabel");
   const btnSeparateSong = document.getElementById("btnSeparateSong");
