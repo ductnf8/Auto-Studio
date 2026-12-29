@@ -1006,7 +1006,7 @@
 
   // ===== AUDIO / ADAM AI & GOOGLE TTS =====
   const ttsTextEl = document.getElementById("ttsText");
-  const ttsFileNameEl = document.getElementById("ttsFileName");
+  const videoTargetSelect = document.getElementById("videoTargetSelect");
   const charCountEl = document.getElementById("charCount");
   const btnGenAudio = document.getElementById("btnGenAudio");
   const audioResultBox = document.getElementById("audioResultBox");
@@ -1017,13 +1017,94 @@
   const localPitchEl = document.getElementById("localPitch");
   const localPitchValEl = document.getElementById("localPitchVal");
   const chkSaveHistory = document.getElementById("chkSaveHistory");
-  const chkHistoryAll = document.getElementById("chkHistoryAll");
   const historyListEl = document.getElementById("historyList");
   const historyCountEl = document.getElementById("historyCount");
   const btnHistoryDownloadSel = document.getElementById("btnHistoryDownloadSel");
   const btnHistoryDownloadLabel = document.getElementById("btnHistoryDownloadLabel");
   const btnHistorySaveFolder = document.getElementById("btnHistorySaveFolder");
   const btnHistoryDeleteSel = document.getElementById("btnHistoryDeleteSel");
+  const editingBanner = document.getElementById("editingBanner");
+  const editingBannerLabel = document.getElementById("editingBannerLabel");
+  const btnCancelEdit = document.getElementById("btnCancelEdit");
+
+  let editingItemId = null;
+
+  function setEditingItem(item) {
+    if (!item) {
+      editingItemId = null;
+      editingBanner.classList.add("hidden");
+      btnGenAudio.innerHTML = `<i data-lucide="play" class="w-4 h-4 fill-current"></i><span>Tạo giọng nói</span>`;
+      if (window.lucide) lucide.createIcons();
+      return;
+    }
+    editingItemId = item.id;
+    // Switch back to text mode if currently in Split Frames view
+    if (!framesView.classList.contains("hidden")) {
+      framesView.classList.add("hidden");
+      ttsTextEl.classList.remove("hidden");
+      emotionTagBar.classList.remove("hidden");
+      btnBackToText.classList.add("hidden");
+      btnSplitFrames.classList.remove("hidden");
+    }
+    // Fill left & right panels
+    ttsTextEl.value = item.fullText || item.preview || "";
+    localStorage.setItem("tt_tts_text", ttsTextEl.value);
+    charCountEl.textContent = `${ttsTextEl.value.length} ký tự`;
+
+    state.voiceMode = item.voiceMode || "adam";
+    document.querySelectorAll("#voiceModeSeg .seg-btn").forEach((x) =>
+      x.classList.toggle("active", x.dataset.voiceMode === state.voiceMode)
+    );
+
+    const spd = Math.round((item.speed != null ? Number(item.speed) : 1.0) * 100);
+    localSpeedEl.value = String(spd);
+    localSpeedValEl.textContent = `${(spd / 100).toFixed(2)}x`;
+
+    const pit = Math.round((item.pitch != null ? Number(item.pitch) : 0.0) * 10);
+    localPitchEl.value = String(pit);
+    const pv = pit / 10;
+    localPitchValEl.textContent = `${pv > 0 ? "+" : ""}${pv.toFixed(1)}`;
+
+    const targetVal = `${item.dateLabel || getSessionDateLabel()}|${item.videoGroup || "Video 1"}`;
+    if ([...videoTargetSelect.options].some((o) => o.value === targetVal)) {
+      videoTargetSelect.value = targetVal;
+    }
+
+    editingBannerLabel.textContent = `Đang sửa: ${item.displayName}`;
+    editingBanner.classList.remove("hidden");
+    btnGenAudio.innerHTML = `<i data-lucide="save" class="w-4 h-4"></i><span>Cập nhật frame</span>`;
+    if (window.lucide) lucide.createIcons();
+    ttsTextEl.focus();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  btnCancelEdit.addEventListener("click", () => setEditingItem(null));
+
+  function refreshVideoTargetOptions() {
+    const prev = videoTargetSelect.value;
+    const seen = new Set();
+    const opts = [`<option value="">+ Thêm mới (tự đặt tên Video)</option>`];
+    for (const it of historyItems) {
+      const dLabel = it.dateLabel || getSessionDateLabel();
+      const vGroup = it.videoGroup || "Video 1";
+      const val = `${dLabel}|${vGroup}`;
+      if (!seen.has(val)) {
+        seen.add(val);
+        opts.push(`<option value="${escapeHtml(val)}">${escapeHtml(dLabel)} — ${escapeHtml(vGroup)}</option>`);
+      }
+    }
+    videoTargetSelect.innerHTML = opts.join("");
+    if (prev && seen.has(prev)) videoTargetSelect.value = prev;
+  }
+
+  function getSelectedTargetVideo() {
+    const val = videoTargetSelect.value;
+    if (val && val.includes("|")) {
+      const [dateLabel, videoGroup] = val.split("|");
+      return { dateLabel, videoGroup };
+    }
+    return { dateLabel: getSessionDateLabel(), videoGroup: computeNextVideoGroup() };
+  }
 
   let historyItems = [];
   const selectedHistoryIds = new Set();
@@ -1050,8 +1131,6 @@
   }
 
   function computeNextVideoGroup() {
-    const custom = ttsFileNameEl.value.trim();
-    if (custom) return custom;
     const todayLabel = getSessionDateLabel();
     const existing = new Set(
       historyItems
@@ -1200,10 +1279,16 @@
     return `${idx + 1}_${shortPart}`;
   }
 
+  let activeVideoDateLabel = null;
+
   async function generateSingleFrame(idx) {
     const f = framesData[idx];
     if (!f || !f.text.trim()) return;
-    if (!activeVideoGroup) activeVideoGroup = computeNextVideoGroup();
+    if (!activeVideoGroup) {
+      const target = getSelectedTargetVideo();
+      activeVideoGroup = target.videoGroup;
+      activeVideoDateLabel = target.dateLabel;
+    }
     f.status = "loading";
     renderFramesUI();
     try {
@@ -1216,6 +1301,7 @@
           text: f.text.trim(),
           filename: fname,
           videoGroup: activeVideoGroup,
+          dateLabel: activeVideoDateLabel,
           speed: Number(localSpeedEl.value) / 100,
           pitch: Number(localPitchEl.value) / 10,
           saveHistory: chkSaveHistory.checked,
@@ -1253,7 +1339,9 @@
       .map((p) => p.trim())
       .filter(Boolean);
     if (parts.length === 0) return;
-    activeVideoGroup = computeNextVideoGroup();
+    const target = getSelectedTargetVideo();
+    activeVideoGroup = target.videoGroup;
+    activeVideoDateLabel = target.dateLabel;
     framesData = parts.map((text) => ({ text, url: null, filename: null, status: "idle" }));
     ttsTextEl.classList.add("hidden");
     emotionTagBar.classList.add("hidden");
@@ -1275,7 +1363,9 @@
 
   btnGenAllFrames.addEventListener("click", async () => {
     if (framesData.length === 0) return;
-    activeVideoGroup = computeNextVideoGroup();
+    const target = getSelectedTargetVideo();
+    activeVideoGroup = target.videoGroup;
+    activeVideoDateLabel = target.dateLabel;
     btnGenAllFrames.disabled = true;
     for (let i = 0; i < framesData.length; i++) {
       btnGenAllFrames.textContent = `Đang tạo ${i + 1}/${framesData.length}...`;
@@ -1300,7 +1390,6 @@
     btnHistorySaveFolder.classList.toggle("hidden", count === 0);
     btnHistoryDeleteSel.classList.toggle("hidden", count === 0);
     btnHistoryDownloadLabel.textContent = count > 1 ? `Tải ${count} file (ZIP)` : `Tải MP3 đã chọn`;
-    chkHistoryAll.checked = historyItems.length > 0 && count === historyItems.length;
   }
 
   // Custom Confirm Delete Modal
@@ -1457,11 +1546,15 @@
         const vidAllChecked = vidIds.length > 0 && vidIds.every((id) => selectedHistoryIds.has(id));
 
         const framesHtml = ordered
-          .map((it) => {
+          .map((it, rowIdx) => {
             const checked = selectedHistoryIds.has(it.id) ? "checked" : "";
             const badge = it.voiceMode === "google" ? "Google" : "Adam";
+            const editedBadge = it.edited
+              ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 shrink-0">Đã sửa</span>`
+              : "";
+            const zebra = rowIdx % 2 === 0 ? "bg-white/[0.03]" : "bg-transparent";
             return `
-            <div class="pl-3 pr-2 py-2 flex items-center gap-2.5 hover:bg-white/[0.03] rounded-lg transition-colors">
+            <div class="pl-3 pr-2 py-2 flex items-center gap-2.5 ${zebra} hover:bg-white/[0.06] rounded-lg transition-colors">
               <input type="checkbox" class="hist-chk w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer shrink-0" data-id="${escapeHtml(it.id)}" ${checked} />
               <button type="button" class="hist-play w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-white grid place-items-center shrink-0" data-url="${escapeHtml(it.url)}" data-name="${escapeHtml(it.displayName)}" title="Nghe thử">
                 <i data-lucide="play" class="w-3 h-3 fill-current"></i>
@@ -1470,9 +1563,13 @@
                 <div class="flex items-center gap-2">
                   <span class="text-xs font-medium text-zinc-100 truncate">${escapeHtml(it.displayName)}</span>
                   <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.07] text-zinc-400 shrink-0">${badge}</span>
+                  ${editedBadge}
                 </div>
                 <p class="text-[11px] text-zinc-500 truncate">${escapeHtml(it.preview || "")}</p>
               </div>
+              <button type="button" class="hist-edit p-1.5 rounded-lg text-zinc-400 hover:text-amber-300 hover:bg-amber-500/10 shrink-0" data-id="${escapeHtml(it.id)}" title="Chỉnh sửa frame này">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
               <button type="button" class="hist-insert p-1.5 rounded-lg text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/10 shrink-0" data-id="${escapeHtml(it.id)}" data-video="${escapeHtml(videoName)}" data-name="${escapeHtml(it.displayName)}" title="Chèn thêm giọng đọc ngay sau dòng này">
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
               </button>
@@ -1636,6 +1733,13 @@
       });
     });
 
+    historyListEl.querySelectorAll(".hist-edit").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = historyItems.find((x) => x.id === btn.dataset.id);
+        if (item) setEditingItem(item);
+      });
+    });
+
     historyListEl.querySelectorAll(".hist-insert").forEach((btn) => {
       btn.addEventListener("click", () => {
         openInsertModal(btn.dataset.id, btn.dataset.video, btn.dataset.name);
@@ -1670,17 +1774,10 @@
       const res = await fetch("/api/history");
       const data = await res.json();
       historyItems = data.items || [];
+      refreshVideoTargetOptions();
       renderHistoryList();
     } catch (_) {}
   }
-
-  chkHistoryAll.addEventListener("change", () => {
-    selectedHistoryIds.clear();
-    if (chkHistoryAll.checked) {
-      historyItems.forEach((it) => selectedHistoryIds.add(it.id));
-    }
-    renderHistoryList();
-  });
 
   btnHistoryDeleteSel.addEventListener("click", async () => {
     const ids = Array.from(selectedHistoryIds);
@@ -1759,8 +1856,6 @@
   function restoreDraftInputs() {
     const savedText = localStorage.getItem("tt_tts_text");
     if (savedText !== null) ttsTextEl.value = savedText;
-    const savedFile = localStorage.getItem("tt_tts_filename");
-    if (savedFile !== null) ttsFileNameEl.value = savedFile;
     const savedSpeed = localStorage.getItem("tt_tts_speed");
     if (savedSpeed !== null) localSpeedEl.value = savedSpeed;
     const savedPitch = localStorage.getItem("tt_tts_pitch");
@@ -1787,10 +1882,6 @@
   ttsTextEl.addEventListener("input", () => {
     localStorage.setItem("tt_tts_text", ttsTextEl.value);
     charCountEl.textContent = `${ttsTextEl.value.length} ký tự`;
-  });
-
-  ttsFileNameEl.addEventListener("input", () => {
-    localStorage.setItem("tt_tts_filename", ttsFileNameEl.value);
   });
 
   // Insert emotion tag at cursor
@@ -1851,16 +1942,20 @@
       return;
     }
     btnGenAudio.disabled = true;
-    btnGenAudio.textContent = state.voiceMode === "adam" ? "Đang tạo..." : "Đang tạo...";
+    btnGenAudio.textContent = editingItemId ? "Đang cập nhật..." : "Đang tạo...";
     try {
+      const target = getSelectedTargetVideo();
+      const fname = makeFrameFileName(0, text);
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           voiceMode: state.voiceMode,
           text,
-          filename: document.getElementById("ttsFileName").value.trim(),
-          videoGroup: computeNextVideoGroup(),
+          filename: fname,
+          videoGroup: target.videoGroup,
+          dateLabel: target.dateLabel,
+          editId: editingItemId || "",
           speed: Number(localSpeedEl.value) / 100,
           pitch: Number(localPitchEl.value) / 10,
           saveHistory: chkSaveHistory.checked,
@@ -1875,9 +1970,13 @@
         audioDownloadLink.download = data.filename;
         audioResultBox.classList.remove("hidden");
         audioPlayer.play().catch(() => {});
-        if (data.savedToHistory) {
+        if (data.edited) {
+          setEditingItem(null);
           await loadHistory();
-          showToast(`Đã tạo & lưu vào lịch sử: ${data.filename}`);
+          showToast(`Đã cập nhật & ghi đè: ${data.filename}`);
+        } else if (data.savedToHistory) {
+          await loadHistory();
+          showToast(`Đã tạo & lưu vào ${target.videoGroup}: ${data.filename}`);
         } else {
           showToast(`Đã tạo bản nghe thử: ${data.filename}`);
         }
@@ -1886,7 +1985,11 @@
       showToast("Không kết nối được server TTS");
     } finally {
       btnGenAudio.disabled = false;
-      btnGenAudio.innerHTML = `<i data-lucide="play" class="w-4 h-4 fill-current"></i><span>Tạo giọng nói</span>`;
+      if (editingItemId) {
+        btnGenAudio.innerHTML = `<i data-lucide="save" class="w-4 h-4"></i><span>Cập nhật frame</span>`;
+      } else {
+        btnGenAudio.innerHTML = `<i data-lucide="play" class="w-4 h-4 fill-current"></i><span>Tạo giọng nói</span>`;
+      }
       if (window.lucide) lucide.createIcons();
     }
   });

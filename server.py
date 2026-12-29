@@ -434,12 +434,20 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                 voice_mode = payload.get("voiceMode", "adam")
                 prefix = (payload.get("filename") or "").strip()
                 save_history = bool(payload.get("saveHistory", True))
+                edit_id = (payload.get("editId") or "").strip()
                 safe_base = _sanitize_filename(prefix, fallback=f"{voice_mode}_voice")
 
                 speed = float(payload.get("speed", 1.0))
                 pitch = float(payload.get("pitch", 0.0))
 
-                if save_history:
+                items = _load_history()
+                edit_idx = next((i for i, x in enumerate(items) if x.get("id") == edit_id), None) if edit_id else None
+
+                if edit_idx is not None:
+                    item_id = items[edit_idx]["id"]
+                    stored_name = items[edit_idx]["file"]
+                    out_path = HISTORY_DIR / stored_name
+                elif save_history:
                     item_id = f"h_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{int(time.time() * 1000) % 1000:03d}"
                     stored_name = f"{item_id}.mp3"
                     out_path = HISTORY_DIR / stored_name
@@ -474,22 +482,41 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                 display_name = f"{safe_base}.mp3"
                 rel_url = f"/history-file/{stored_name}"
 
-                if save_history:
+                if edit_idx is not None:
+                    it = items[edit_idx]
+                    old_base = it.get("baseName") or "1_frame"
+                    m_seq = re.match(r"^(\d+)_", old_base)
+                    tail = re.sub(r"^\d+_", "", safe_base).strip() or safe_base
+                    new_base = f"{m_seq.group(1)}_{tail}" if m_seq else safe_base
+                    it["baseName"] = new_base
+                    it["displayName"] = f"{new_base}.mp3"
+                    it["voiceMode"] = voice_mode
+                    it["fullText"] = text
+                    it["preview"] = text[:90].replace("\n", " ")
+                    it["speed"] = speed
+                    it["pitch"] = pitch
+                    it["edited"] = True
+                    display_name = it["displayName"]
+                    _save_history(items)
+                elif save_history:
                     now = datetime.now()
                     target_date = (now + timedelta(days=1)) if now.hour >= 18 else now
-                    date_label = target_date.strftime("%d/%m/%Y")
+                    date_label = (payload.get("dateLabel") or "").strip() or target_date.strftime("%d/%m/%Y")
                     date_key = target_date.strftime("%Y-%m-%d")
                     video_group = (payload.get("videoGroup") or "").strip() or prefix or "Video 1"
                     insert_after_id = (payload.get("insertAfterId") or "").strip()
 
-                    items = _load_history()
                     new_item = {
                         "id": item_id,
                         "file": stored_name,
                         "displayName": display_name,
                         "baseName": safe_base,
                         "voiceMode": voice_mode,
+                        "fullText": text,
                         "preview": text[:90].replace("\n", " "),
+                        "speed": speed,
+                        "pitch": pitch,
+                        "edited": False,
                         "createdAt": now.strftime("%H:%M"),
                         "dateKey": date_key,
                         "dateLabel": date_label,
@@ -504,7 +531,6 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                             new_item["dateKey"] = ref_it.get("dateKey") or date_key
                             new_item["dateLabel"] = ref_it.get("dateLabel") or date_label
                             new_item["videoGroup"] = ref_it.get("videoGroup") or video_group
-                            # items is newest-first; inserting at `pos` puts new_item right AFTER ref_it in display order
                             items.insert(pos, new_item)
                             _renumber_video_group(items, new_item["dateLabel"], new_item["videoGroup"])
                             display_name = new_item["displayName"]
@@ -512,11 +538,19 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                             items.insert(0, new_item)
                     else:
                         items.insert(0, new_item)
+                        # If adding to an existing video group with numbered frames, renumber cleanly
+                        if any(
+                            (x.get("dateLabel") or "") == date_label and (x.get("videoGroup") or "") == video_group
+                            for x in items[1:]
+                        ):
+                            _renumber_video_group(items, date_label, video_group)
+                            display_name = new_item["displayName"]
                     _save_history(items[:200])
 
                 return self._send_json({
                     "ok": True,
-                    "savedToHistory": save_history,
+                    "savedToHistory": save_history or (edit_idx is not None),
+                    "edited": edit_idx is not None,
                     "id": item_id,
                     "filename": display_name,
                     "url": rel_url,
