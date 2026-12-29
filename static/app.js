@@ -1029,7 +1029,7 @@
   const btnCreateQr = document.getElementById("btnCreateQr");
   const qrEmptyState = document.getElementById("qrEmptyState");
   const qrResultPanel = document.getElementById("qrResultPanel");
-  const qrCanvas = document.getElementById("qrCanvas");
+  const qrImageEl = document.getElementById("qrImage");
   const qrOrderCodeEl = document.getElementById("qrOrderCode");
   const qrStatusPill = document.getElementById("qrStatusPill");
   const qrBankNameEl = document.getElementById("qrBankName");
@@ -1142,12 +1142,8 @@
       qrAmountDisplayEl.textContent = `${Number(d.amount || amount).toLocaleString("vi-VN")} đ`;
       setQrStatusUI(d.status || "PENDING");
 
-      if (window.QRCode && d.qrCode) {
-        await window.QRCode.toCanvas(qrCanvas, d.qrCode, {
-          width: 260,
-          margin: 1,
-          color: { dark: "#09090b", light: "#ffffff" },
-        });
+      if (d.qrImage) {
+        qrImageEl.src = d.qrImage;
       }
       showToast("Đã tạo mã QR & tài khoản VA!");
     } catch (_) {
@@ -1189,10 +1185,9 @@
   });
 
   document.getElementById("btnDownloadQr").addEventListener("click", () => {
-    if (!lastQrData) return;
-    const url = qrCanvas.toDataURL("image/png");
+    if (!lastQrData || !lastQrData.qrImage) return;
     const a = document.createElement("a");
-    a.href = url;
+    a.href = lastQrData.qrImage;
     a.download = `QR_${lastQrData.orderCode || "payos"}.png`;
     a.click();
   });

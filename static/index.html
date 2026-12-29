@@ -27,7 +27,6 @@
     };
   </script>
   <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
   <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body class="bg-studio-bg text-zinc-100 font-sans h-screen flex flex-col overflow-hidden antialiased selection:bg-white/20">
@@ -434,8 +433,8 @@
             <span id="qrStatusPill" class="dot-pill warn">Đang chờ thanh toán</span>
           </div>
 
-          <div class="bg-white rounded-2xl p-4 shadow-2xl">
-            <canvas id="qrCanvas" width="260" height="260"></canvas>
+          <div class="bg-white rounded-2xl p-3.5 shadow-2xl">
+            <img id="qrImage" alt="VietQR" class="w-[260px] h-[260px] object-contain rounded-lg" />
           </div>
 
           <div class="w-full rounded-xl bg-zinc-950 border border-white/[0.08] p-3.5 space-y-2 text-xs">

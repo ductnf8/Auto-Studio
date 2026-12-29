@@ -155,6 +155,25 @@ def _payos_request(method: str, path: str, client_id: str, api_key: str, body: d
     return resp.json()
 
 
+def _make_qr_data_url(qr_text: str) -> str:
+    import io
+    import qrcode
+
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=10,
+        border=2,
+    )
+    qr.add_data(qr_text)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="#09090b", back_color="#ffffff").convert("RGB")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return f"data:image/png;base64,{b64}"
+
+
 def _payos_create_qr(client_id: str, api_key: str, checksum_key: str, amount: int, description: str):
     order_code = int(time.time() * 1000) % 9007199254740991
     cancel_url = f"http://127.0.0.1:{PORT}/"
@@ -419,6 +438,8 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                     return self._send_json({"ok": False, "error": "Số tiền tối thiểu trên PayOS là 2.000đ."}, 400)
                 description = (payload.get("description") or "Thanh toan").strip()
                 data = _payos_create_qr(client_id, api_key, checksum_key, amount, description)
+                if data.get("qrCode"):
+                    data["qrImage"] = _make_qr_data_url(data["qrCode"])
                 return self._send_json({"ok": True, "data": data})
             except Exception as exc:
                 return self._send_json({"ok": False, "error": str(exc)}, 500)
