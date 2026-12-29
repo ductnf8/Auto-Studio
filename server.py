@@ -1,0 +1,443 @@
+import asyncio
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+import webbrowser
+from datetime import datetime, timedelta
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+INPUT_DIR = BASE_DIR / "input"
+OUTPUT_DIR = BASE_DIR / "output"
+FILE_SAVE_DIR = BASE_DIR / "fileSave"
+VOICES_DIR = BASE_DIR / "voices"
+VOICES_META = VOICES_DIR / "meta.json"
+PORT = 8765
+
+INPUT_DIR.mkdir(exist_ok=True)
+OUTPUT_DIR.mkdir(exist_ok=True)
+FILE_SAVE_DIR.mkdir(exist_ok=True)
+VOICES_DIR.mkdir(exist_ok=True)
+
+ELEVENLABS_ADAM_ID = "pNInz6obpgDQGcFmaJgB"
+
+
+def _get_session_folder(now: datetime | None = None) -> Path:
+    """Night-session rule:
+    - 18:00..23:59 -> next day's folder (e.g. 23:00 on 28/12 -> video_29-12-2026)
+    - 00:00..17:59 (including before 5:00 AM) -> current day's folder (e.g. 01:27 on 29/12 -> video_29-12-2026)
+    """
+    now = now or datetime.now()
+    target_date = (now + timedelta(days=1)) if now.hour >= 18 else now
+    folder = FILE_SAVE_DIR / f"video_{target_date.strftime('%d-%m-%Y')}"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def _resolve_unique_path(folder: Path, prefix: str, ext: str) -> Path:
+    safe_name = re.sub(r"[^a-zA-Z0-9_\-]", "_", (prefix or "").strip()).strip("_")
+    if not safe_name:
+        idx = 1
+        while (folder / f"video_{idx:02d}{ext}").exists():
+            idx += 1
+        return folder / f"video_{idx:02d}{ext}"
+
+    candidate = folder / f"{safe_name}{ext}"
+    if not candidate.exists():
+        return candidate
+    idx = 2
+    while (folder / f"{safe_name}_{idx}{ext}").exists():
+        idx += 1
+    return folder / f"{safe_name}_{idx}{ext}"
+
+
+def _load_voices_meta():
+    if VOICES_META.is_file():
+        try:
+            return json.loads(VOICES_META.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+    return {}
+
+
+def _save_voices_meta(meta: dict):
+    VOICES_META.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+async def _edge_tts_generate(text: str, voice: str, rate: str, pitch: str, out_path: Path):
+    import edge_tts
+
+    kwargs = {"text": text, "voice": voice}
+    if rate and rate != "+0%":
+        kwargs["rate"] = rate
+    if pitch and pitch != "+0Hz":
+        kwargs["pitch"] = pitch
+
+    communicate = edge_tts.Communicate(**kwargs)
+    await asyncio.wait_for(communicate.save(str(out_path)), timeout=10)
+    if not (out_path.is_file() and out_path.stat().st_size > 0):
+        raise RuntimeError("Empty audio from Edge TTS")
+
+
+def _gtts_generate(text: str, lang: str, out_path: Path, speed: float = 1.0, pitch: float = 0.0):
+    from gtts import gTTS
+    import local_tts
+
+    segments = local_tts.parse_emotion_segments(text)
+    if not segments:
+        raise RuntimeError("Nội dung cần đọc đang trống.")
+
+    tmp_files = []
+    shaped_wavs = []
+    try:
+        for idx, (tag, seg_text) in enumerate(segments):
+            prof = local_tts.EMOTION_PROFILES.get(tag, local_tts.EMOTION_PROFILES["DEFAULT"])
+            raw_mp3 = out_path.with_suffix(f".g{idx}.mp3")
+            shaped_wav = out_path.with_suffix(f".g{idx}.wav")
+            tmp_files.extend([raw_mp3, shaped_wav])
+
+            gTTS(text=seg_text, lang=lang).save(str(raw_mp3))
+            pause = prof["pause_ms"] if idx < len(segments) - 1 else 0
+            local_tts.shape_audio_segment(
+                in_audio=raw_mp3,
+                out_wav=shaped_wav,
+                pitch_semitones=float(pitch) + prof["pitch_add"],
+                tempo_mul=float(speed) * prof["speed_mul"],
+                gain_db=prof["gain_db"],
+                eq_filter=prof["eq"],
+                pause_ms=pause,
+                sr=24000,
+            )
+            shaped_wavs.append(shaped_wav)
+        local_tts.concat_wavs_to_mp3(shaped_wavs, out_path)
+    finally:
+        for f in tmp_files:
+            if f.is_file():
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+
+
+def _payos_request(method: str, path: str, client_id: str, api_key: str, body: dict | None = None):
+    url = f"https://api-merchant.payos.vn{path}"
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    headers = {
+        "x-client-id": client_id.strip(),
+        "x-api-key": api_key.strip(),
+        "Content-Type": "application/json",
+    }
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", errors="ignore")
+        raise RuntimeError(f"PayOS HTTP {e.code}: {raw[:240]}")
+
+
+def _payos_create_qr(client_id: str, api_key: str, checksum_key: str, amount: int, description: str):
+    order_code = int(time.time() * 1000) % 9007199254740991
+    cancel_url = f"http://127.0.0.1:{PORT}/"
+    return_url = f"http://127.0.0.1:{PORT}/"
+    desc = (description or "Thanh toan").strip()[:25]
+    raw_sig = (
+        f"amount={amount}"
+        f"&cancelUrl={cancel_url}"
+        f"&description={desc}"
+        f"&orderCode={order_code}"
+        f"&returnUrl={return_url}"
+    )
+    signature = hmac.new(
+        checksum_key.strip().encode("utf-8"),
+        raw_sig.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    body = {
+        "orderCode": order_code,
+        "amount": amount,
+        "description": desc,
+        "cancelUrl": cancel_url,
+        "returnUrl": return_url,
+        "signature": signature,
+    }
+    res = _payos_request("POST", "/v2/payment-requests", client_id, api_key, body)
+    if res.get("code") != "00" or not res.get("data"):
+        raise RuntimeError(res.get("desc") or "PayOS không tạo được mã QR.")
+    return res["data"]
+
+
+def _elevenlabs_generate(text: str, api_key: str, voice_id: str, stability: float, similarity: float, out_path: Path):
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
+    payload = json.dumps({
+        "text": text,
+        "model_id": "eleven_multilingual_v2",
+        "voice_settings": {
+            "stability": stability,
+            "similarity_boost": similarity,
+        },
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={
+            "xi-api-key": api_key.strip(),
+            "Content-Type": "application/json",
+            "Accept": "audio/mpeg",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            out_path.write_bytes(resp.read())
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", errors="ignore")
+        raise RuntimeError(f"ElevenLabs API ({e.code}): {detail[:240]}")
+
+
+class AutoEditorHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(STATIC_DIR), **kwargs)
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+        super().end_headers()
+
+    def log_message(self, format, *args):
+        pass
+
+    def _send_json(self, data, status=200):
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _serve_file(self, target: Path, base: Path):
+        resolved = target.resolve()
+        try:
+            resolved.relative_to(base.resolve())
+        except ValueError:
+            self.send_error(403)
+            return
+        if not resolved.is_file():
+            self.send_error(404)
+            return
+        ext = resolved.suffix.lower()
+        mime = {
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".webp": "image/webp",
+            ".mp3": "audio/mpeg",
+            ".wav": "audio/wav",
+        }.get(ext, "application/octet-stream")
+        data = resolved.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        if parsed.path == "/api/static-version":
+            mtimes = [int(f.stat().st_mtime * 1000) for f in STATIC_DIR.iterdir() if f.is_file()]
+            return self._send_json({"v": max(mtimes) if mtimes else 0})
+        if parsed.path == "/api/health":
+            model_ready = (BASE_DIR / "models" / "f5_vi" / "model_last.pt").is_file()
+            return self._send_json({
+                "ok": True,
+                "input_dir": str(INPUT_DIR),
+                "output_dir": str(OUTPUT_DIR),
+                "voices_dir": str(VOICES_DIR),
+                "local_tts_ready": model_ready,
+            })
+        if parsed.path == "/api/input-files":
+            exts = {".jpg", ".jpeg", ".png", ".webp"}
+            files = sorted([f.name for f in INPUT_DIR.iterdir() if f.is_file() and f.suffix.lower() in exts])
+            return self._send_json({"files": files})
+        if parsed.path == "/api/voices":
+            exts = {".mp3", ".wav", ".m4a", ".ogg", ".flac"}
+            meta = _load_voices_meta()
+            voices = []
+            for f in sorted(VOICES_DIR.iterdir()):
+                if f.is_file() and f.suffix.lower() in exts:
+                    voices.append({
+                        "filename": f.name,
+                        "refText": meta.get(f.name, ""),
+                    })
+            return self._send_json({"voices": voices})
+        if parsed.path.startswith("/input-file/"):
+            filename = os.path.basename(parsed.path[len("/input-file/"):])
+            return self._serve_file(INPUT_DIR / filename, INPUT_DIR)
+        if parsed.path.startswith("/output-file/"):
+            filename = os.path.basename(parsed.path[len("/output-file/"):])
+            return self._serve_file(OUTPUT_DIR / filename, OUTPUT_DIR)
+        if parsed.path.startswith("/saved-file/"):
+            rel = parsed.path[len("/saved-file/"):].lstrip("/")
+            return self._serve_file(FILE_SAVE_DIR / rel, FILE_SAVE_DIR)
+        return super().do_GET()
+
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length) if length > 0 else b"{}"
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+        except Exception:
+            return self._send_json({"ok": False, "error": "Invalid JSON"}, 400)
+
+        if parsed.path == "/api/save":
+            try:
+                data_url = payload.get("imageData", "")
+                prefix = payload.get("filename", "")
+                if "," not in data_url:
+                    return self._send_json({"ok": False, "error": "Invalid image data"}, 400)
+                header, b64 = data_url.split(",", 1)
+                ext = ".jpg" if "jpeg" in header else ".png"
+                session_dir = _get_session_folder()
+                out_path = _resolve_unique_path(session_dir, prefix, ext)
+                out_path.write_bytes(base64.b64decode(b64))
+                return self._send_json({
+                    "ok": True,
+                    "path": str(out_path),
+                    "folder": session_dir.name,
+                    "filename": out_path.name,
+                })
+            except Exception as exc:
+                return self._send_json({"ok": False, "error": str(exc)}, 500)
+
+        if parsed.path == "/api/upload-voice":
+            try:
+                filename = os.path.basename(payload.get("filename", "adam_sample.mp3"))
+                safe_stem = re.sub(r"[^a-zA-Z0-9_\-]", "_", Path(filename).stem).strip("_") or "voice_sample"
+                ext = Path(filename).suffix.lower()
+                if ext not in {".mp3", ".wav", ".m4a", ".ogg", ".flac"}:
+                    ext = ".mp3"
+                final_name = f"{safe_stem}{ext}"
+                data_url = payload.get("audioData", "")
+                if "," in data_url:
+                    _, b64 = data_url.split(",", 1)
+                else:
+                    b64 = data_url
+                if not b64:
+                    return self._send_json({"ok": False, "error": "Thiếu file âm thanh."}, 400)
+                target = VOICES_DIR / final_name
+                target.write_bytes(base64.b64decode(b64))
+                meta = _load_voices_meta()
+                meta[final_name] = (payload.get("refText") or "").strip()
+                _save_voices_meta(meta)
+                return self._send_json({"ok": True, "filename": final_name})
+            except Exception as exc:
+                return self._send_json({"ok": False, "error": str(exc)}, 500)
+
+        if parsed.path == "/api/tts":
+            try:
+                text = (payload.get("text") or "").strip()
+                if not text:
+                    return self._send_json({"ok": False, "error": "Vui lòng nhập nội dung cần đọc."}, 400)
+                voice_mode = payload.get("voiceMode", "adam")
+                prefix = payload.get("filename", "")
+                session_dir = _get_session_folder()
+                out_path = _resolve_unique_path(session_dir, prefix, ".mp3")
+
+                speed = float(payload.get("speed", 1.0))
+                pitch = float(payload.get("pitch", 0.0))
+
+                if voice_mode == "google":
+                    _gtts_generate(text, "vi", out_path, speed=speed, pitch=pitch)
+                else:
+                    ref_path = VOICES_DIR / "adam.wav"
+                    if not ref_path.is_file():
+                        return self._send_json(
+                            {"ok": False, "error": "Không tìm thấy file giọng mẫu adam.wav."},
+                            400,
+                        )
+                    meta = _load_voices_meta()
+                    ref_text = meta.get("adam.wav", "")
+                    import local_tts
+
+                    local_tts.synthesize(
+                        gen_text=text,
+                        ref_audio_path=ref_path,
+                        ref_text=ref_text,
+                        out_mp3_path=out_path,
+                        speed=speed,
+                        pitch=pitch,
+                        voices_meta=meta,
+                    )
+
+                rel_url = f"/saved-file/{session_dir.name}/{out_path.name}"
+                return self._send_json({
+                    "ok": True,
+                    "folder": session_dir.name,
+                    "filename": out_path.name,
+                    "url": rel_url,
+                    "path": str(out_path),
+                })
+            except Exception as exc:
+                return self._send_json({"ok": False, "error": str(exc)}, 500)
+
+        if parsed.path == "/api/payos/create":
+            try:
+                client_id = (payload.get("clientId") or "").strip()
+                api_key = (payload.get("apiKey") or "").strip()
+                checksum_key = (payload.get("checksumKey") or "").strip()
+                if not client_id or not api_key or not checksum_key:
+                    return self._send_json(
+                        {"ok": False, "error": "Thiếu Client ID, API Key hoặc Checksum Key của PayOS."},
+                        400,
+                    )
+                amount = int(payload.get("amount") or 0)
+                if amount < 2000:
+                    return self._send_json({"ok": False, "error": "Số tiền tối thiểu trên PayOS là 2.000đ."}, 400)
+                description = (payload.get("description") or "Thanh toan").strip()
+                data = _payos_create_qr(client_id, api_key, checksum_key, amount, description)
+                return self._send_json({"ok": True, "data": data})
+            except Exception as exc:
+                return self._send_json({"ok": False, "error": str(exc)}, 500)
+
+        if parsed.path == "/api/payos/status":
+            try:
+                client_id = (payload.get("clientId") or "").strip()
+                api_key = (payload.get("apiKey") or "").strip()
+                order_code = payload.get("orderCode")
+                if not client_id or not api_key or not order_code:
+                    return self._send_json({"ok": False, "error": "Thiếu thông tin kiểm tra đơn."}, 400)
+                res = _payos_request("GET", f"/v2/payment-requests/{order_code}", client_id, api_key)
+                if res.get("code") != "00" or not res.get("data"):
+                    return self._send_json({"ok": False, "error": res.get("desc") or "Không kiểm tra được trạng thái."}, 400)
+                return self._send_json({"ok": True, "data": res["data"]})
+            except Exception as exc:
+                return self._send_json({"ok": False, "error": str(exc)}, 500)
+
+        self.send_error(404)
+
+
+def main():
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), AutoEditorHandler)
+    url = f"http://127.0.0.1:{PORT}"
+    print(f"Studio running at {url}")
+    if os.environ.get("NO_BROWSER") != "1":
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

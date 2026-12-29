@@ -1,0 +1,5 @@
+f5-tts
+huggingface_hub
+soundfile
+gTTS
+imageio-ffmpeg

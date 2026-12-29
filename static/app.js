@@ -1,0 +1,1212 @@
+(() => {
+  const ASPECTS = {
+    "9:16": { w: 1080, h: 1920 },
+    "3:4": { w: 1080, h: 1440 },
+    "1:1": { w: 1080, h: 1080 },
+  };
+
+  const DEFAULT_POLICY_RULES = [
+    { pattern: /\b(chuyển khoản|chuyen khoan|ck)\b/gi, replace: "xác nhận đơn" },
+    { pattern: /\b(stk|số tài khoản|so tai khoan|tài khoản ngân hàng)\b/gi, replace: "thông tin đơn" },
+    { pattern: /\b(đặt cọc|dat coc|cọc trước|coc truoc|cọc)\b/gi, replace: "giữ đơn" },
+    { pattern: /\b(zalo|zl|da lô|dalo)\b/gi, replace: "tin nhắn shop" },
+    { pattern: /\b(facebook|fb|phở bò|messenger|mess)\b/gi, replace: "kênh chính thức" },
+    { pattern: /\b(shopee|lazada|tiki|sendo)\b/gi, replace: "giỏ hàng" },
+    { pattern: /\b(inbox|ib|nhắn riêng)\b/gi, replace: "liên hệ góc màn hình" },
+    { pattern: /\b(sđt|sdt|số điện thoại|so dien thoai|hotline)\b/gi, replace: "thông tin hỗ trợ" },
+    { pattern: /\b(link bio|vào bio)\b/gi, replace: "phần trưng bày" },
+    { pattern: /\b(100%|cam kết 100%|hoàn tiền 100%)\b/gi, replace: "chất lượng đảm bảo" },
+    { pattern: /\b(tốt nhất|số 1|duy nhất|rẻ nhất|đỉnh nhất)\b/gi, replace: "rất được ưa chuộng" },
+    { pattern: /\b(dứt điểm|vĩnh viễn|chữa khỏi|trị dứt|thần kỳ)\b/gi, replace: "hỗ trợ cải thiện rõ rệt" },
+    { pattern: /\b(giảm cân cấp tốc|giảm béo cấp tốc)\b/gi, replace: "hỗ trợ giữ dáng lành mạnh" },
+    { pattern: /\b(trắng bật tông|trắng cấp tốc)\b/gi, replace: "hỗ trợ sáng mịn da" },
+    { pattern: /\b(miễn phí|free 100%)\b/gi, replace: "ưu đãi đặc biệt" },
+    { pattern: /\b0\d{9}\b/g, replace: "[đã ẩn SĐT]" },
+    { pattern: /\b\d{9,16}\b/g, replace: "[đã ẩn mã số]" },
+  ];
+
+  const state = {
+    template: "customer",
+    aspect: "9:16",
+    themeColor: "#111827",
+    image: null,
+    logo: null,
+    badgeText: "FEEDBACK KHÁCH YÊU",
+    titleText: "Cảm ơn khách yêu đã tin tưởng ủng hộ đơn hôm nay ạ!",
+    subText: "Cần tư vấn thêm nhắn ngay cho shop nhé ✨",
+    fontSize: 54,
+    brightness: 100,
+    imgZoom: 100,
+    maskStyle: "blur",
+    masks: [],
+    selectedMaskId: null,
+    customRules: JSON.parse(localStorage.getItem("tt_custom_rules") || "[]"),
+    ttsProvider: "local_f5",
+    localVoices: [],
+  };
+
+  // DOM
+  const canvas = document.getElementById("previewCanvas");
+  const ctx = canvas.getContext("2d");
+  const dropzone = document.getElementById("dropzone");
+  const imageInput = document.getElementById("imageInput");
+  const logoInput = document.getElementById("logoInput");
+  const badgeTextEl = document.getElementById("badgeText");
+  const titleTextEl = document.getElementById("titleText");
+  const subTextEl = document.getElementById("subText");
+  const fontSizeRange = document.getElementById("fontSizeRange");
+  const fontSizeVal = document.getElementById("fontSizeVal");
+  const brightnessRange = document.getElementById("brightnessRange");
+  const brightnessVal = document.getElementById("brightnessVal");
+  const imgZoomRange = document.getElementById("imgZoomRange");
+  const imgZoomVal = document.getElementById("imgZoomVal");
+  const maskListEl = document.getElementById("maskList");
+  const policyBadgeEl = document.getElementById("policyBadge");
+  const policyIssuesEl = document.getElementById("policyIssues");
+  const btnAutoFix = document.getElementById("btnAutoFix");
+  const btnClearMasks = document.getElementById("btnClearMasks");
+  const fileNameInput = document.getElementById("fileNameInput");
+  const stageInfo = document.getElementById("stageInfo");
+  const toastEl = document.getElementById("toast");
+  const inputFolderList = document.getElementById("inputFolderList");
+
+  let dragState = null;
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.remove("hidden");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.add("hidden"), 2800);
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  // Top Tab Navigation (default: audio, persisted in localStorage)
+  function switchTab(tabName) {
+    const valid = ["audio", "qr", "image"].includes(tabName) ? tabName : "audio";
+    document.querySelectorAll(".nav-tab").forEach((t) =>
+      t.classList.toggle("active", t.dataset.tab === valid)
+    );
+    document.getElementById("tabImage").classList.toggle("hidden", valid !== "image");
+    document.getElementById("tabAudio").classList.toggle("hidden", valid !== "audio");
+    document.getElementById("tabQr").classList.toggle("hidden", valid !== "qr");
+    document.getElementById("imageActions").classList.toggle("hidden", valid !== "image");
+    document.getElementById("audioActions").classList.toggle("hidden", valid === "image");
+    localStorage.setItem("tt_active_tab", valid);
+  }
+
+  document.querySelectorAll(".nav-tab").forEach((tab) => {
+    tab.addEventListener("click", () => switchTab(tab.dataset.tab));
+  });
+
+  function loadSavedForm() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("tt_saved_form") || "null");
+      if (!saved) return;
+      state.template = saved.template || state.template;
+      state.aspect = saved.aspect || state.aspect;
+      state.themeColor = saved.themeColor || state.themeColor;
+      state.badgeText = saved.badgeText ?? state.badgeText;
+      state.titleText = saved.titleText ?? state.titleText;
+      state.subText = saved.subText ?? state.subText;
+      state.fontSize = saved.fontSize || state.fontSize;
+      state.maskStyle = saved.maskStyle || state.maskStyle;
+
+      badgeTextEl.value = state.badgeText;
+      titleTextEl.value = state.titleText;
+      subTextEl.value = state.subText;
+      fontSizeRange.value = state.fontSize;
+      fontSizeVal.textContent = String(state.fontSize);
+
+      document.querySelectorAll("#templateGrid .seg-btn").forEach((b) =>
+        b.classList.toggle("active", b.dataset.template === state.template)
+      );
+      document.querySelectorAll("#aspectSeg .seg-btn").forEach((b) =>
+        b.classList.toggle("active", b.dataset.aspect === state.aspect)
+      );
+      document.querySelectorAll("#maskStyleSeg .seg-btn").forEach((b) =>
+        b.classList.toggle("active", b.dataset.maskStyle === state.maskStyle)
+      );
+      document.querySelectorAll(".swatch").forEach((s) =>
+        s.classList.toggle("active", s.dataset.color === state.themeColor)
+      );
+    } catch (_) {}
+  }
+
+  function getAllPolicyRules() {
+    const custom = state.customRules
+      .filter((r) => r.bad && r.bad.trim())
+      .map((r) => ({
+        pattern: new RegExp(r.bad.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"),
+        replace: r.good || "[đã sửa]",
+      }));
+    return [...DEFAULT_POLICY_RULES, ...custom];
+  }
+
+  function scanPolicy() {
+    const combined = `${state.badgeText}\n${state.titleText}\n${state.subText}`;
+    const found = [];
+    const seen = new Set();
+
+    for (const rule of getAllPolicyRules()) {
+      const matches = combined.match(rule.pattern);
+      if (matches) {
+        for (const m of matches) {
+          const key = m.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            found.push({ word: m, replace: rule.replace });
+          }
+        }
+      }
+    }
+
+    if (found.length === 0) {
+      policyBadgeEl.textContent = "An toàn";
+      policyBadgeEl.className = "dot-pill ok";
+      policyIssuesEl.innerHTML = "";
+      btnAutoFix.classList.add("hidden");
+    } else {
+      policyBadgeEl.textContent = `${found.length} rủi ro`;
+      policyBadgeEl.className = "dot-pill warn";
+      policyIssuesEl.innerHTML = found
+        .map((item) => `<span class="issue-tag" data-tip="Đổi thành: ${escapeHtml(item.replace)}">${escapeHtml(item.word)}</span>`)
+        .join("");
+      btnAutoFix.classList.remove("hidden");
+    }
+  }
+
+  function autoFixText() {
+    const rules = getAllPolicyRules();
+    const apply = (str) => rules.reduce((acc, r) => acc.replace(r.pattern, r.replace), str);
+    state.badgeText = apply(state.badgeText);
+    state.titleText = apply(state.titleText);
+    state.subText = apply(state.subText);
+    badgeTextEl.value = state.badgeText;
+    titleTextEl.value = state.titleText;
+    subTextEl.value = state.subText;
+    scanPolicy();
+    render();
+    showToast("Đã sửa các từ nhạy cảm");
+  }
+
+  function wrapLines(context, text, maxWidth) {
+    const lines = [];
+    for (const para of text.split("\n")) {
+      const words = para.trim().split(/\s+/);
+      let line = "";
+      for (const word of words) {
+        const test = line ? `${line} ${word}` : word;
+        if (context.measureText(test).width > maxWidth && line) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = test;
+        }
+      }
+      if (line) lines.push(line);
+    }
+    return lines;
+  }
+
+  function drawRoundedRect(context, x, y, w, h, r) {
+    context.beginPath();
+    context.moveTo(x + r, y);
+    context.arcTo(x + w, y, x + w, y + h, r);
+    context.arcTo(x + w, y + h, x, y + h, r);
+    context.arcTo(x, y + h, x, y, r);
+    context.arcTo(x, y, x + w, y, r);
+    context.closePath();
+  }
+
+  function drawImageFit(context, img, boxX, boxY, boxW, boxH, mode = "cover", zoomPct = 100) {
+    const scaleBase =
+      mode === "contain"
+        ? Math.min(boxW / img.width, boxH / img.height)
+        : Math.max(boxW / img.width, boxH / img.height);
+    const scale = scaleBase * (zoomPct / 100);
+    const dw = img.width * scale;
+    const dh = img.height * scale;
+    const dx = boxX + (boxW - dw) / 2;
+    const dy = boxY + (boxH - dh) / 2;
+    context.save();
+    context.filter = `brightness(${state.brightness}%)`;
+    context.drawImage(img, dx, dy, dw, dh);
+    context.restore();
+  }
+
+  function applyMasks(showHandles = true) {
+    if (state.masks.length === 0) return;
+    const snap = document.createElement("canvas");
+    snap.width = canvas.width;
+    snap.height = canvas.height;
+    snap.getContext("2d").drawImage(canvas, 0, 0);
+
+    for (const m of state.masks) {
+      const x = Math.round(m.x);
+      const y = Math.round(m.y);
+      const w = Math.max(30, Math.round(m.w));
+      const h = Math.max(20, Math.round(m.h));
+
+      ctx.save();
+      drawRoundedRect(ctx, x, y, w, h, 14);
+      ctx.clip();
+
+      if (state.maskStyle === "blur") {
+        ctx.filter = "blur(18px)";
+        ctx.drawImage(snap, x - 24, y - 24, w + 48, h + 48, x - 24, y - 24, w + 48, h + 48);
+        ctx.filter = "none";
+        ctx.fillStyle = "rgba(255,255,255,0.16)";
+        ctx.fillRect(x, y, w, h);
+      } else if (state.maskStyle === "mosaic") {
+        const block = 16;
+        const small = document.createElement("canvas");
+        small.width = Math.max(2, Math.floor(w / block));
+        small.height = Math.max(2, Math.floor(h / block));
+        const sctx = small.getContext("2d");
+        sctx.imageSmoothingEnabled = false;
+        sctx.drawImage(snap, x, y, w, h, 0, 0, small.width, small.height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(small, 0, 0, small.width, small.height, x, y, w, h);
+        ctx.imageSmoothingEnabled = true;
+      } else {
+        ctx.fillStyle = state.themeColor;
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "600 24px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("🔒 Đã ẩn", x + w / 2, y + h / 2);
+      }
+      ctx.restore();
+
+      if (showHandles) {
+        const isSel = m.id === state.selectedMaskId;
+        ctx.save();
+        ctx.strokeStyle = isSel ? "#f59e0b" : "rgba(245,158,11,0.7)";
+        ctx.lineWidth = isSel ? 5 : 3;
+        ctx.setLineDash([12, 8]);
+        drawRoundedRect(ctx, x, y, w, h, 14);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.arc(x + w, y + h, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  function render(forExport = false) {
+    const dim = ASPECTS[state.aspect];
+    if (canvas.width !== dim.w || canvas.height !== dim.h) {
+      canvas.width = dim.w;
+      canvas.height = dim.h;
+    }
+    const W = canvas.width;
+    const H = canvas.height;
+    stageInfo.textContent = `${W} × ${H}`;
+    btnClearMasks.classList.toggle("hidden", state.masks.length === 0);
+
+    ctx.clearRect(0, 0, W, H);
+    if (state.template === "customer") renderCustomerTemplate(W, H);
+    else if (state.template === "bill") renderBillTemplate(W, H);
+    else renderMinimalTemplate(W, H);
+
+    applyMasks(!forExport);
+
+    if (state.logo) {
+      const lw = Math.min(180, state.logo.width);
+      const lh = lw * (state.logo.height / state.logo.width);
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.35)";
+      ctx.shadowBlur = 12;
+      ctx.drawImage(state.logo, W - lw - 44, 44, lw, lh);
+      ctx.restore();
+    }
+  }
+
+  function renderCustomerTemplate(W, H) {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, state.themeColor);
+    grad.addColorStop(1, "#0b0f19");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    const pad = 48;
+    const top = 270;
+    const ph = H - 560;
+    const pw = W - pad * 2;
+
+    ctx.save();
+    drawRoundedRect(ctx, pad, top, pw, ph, 36);
+    ctx.clip();
+    if (state.image) {
+      drawImageFit(ctx, state.image, pad, top, pw, ph, "cover", state.imgZoom);
+    } else {
+      ctx.fillStyle = "rgba(255,255,255,0.06)";
+      ctx.fillRect(pad, top, pw, ph);
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.font = "600 32px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Chưa có ảnh", W / 2, top + ph / 2);
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = "rgba(255,255,255,0.2)";
+    ctx.lineWidth = 4;
+    drawRoundedRect(ctx, pad, top, pw, ph, 36);
+    ctx.stroke();
+
+    if (state.badgeText.trim()) {
+      ctx.font = "700 28px 'Segoe UI', sans-serif";
+      const bw = ctx.measureText(state.badgeText.trim()).width + 56;
+      const bx = (W - bw) / 2;
+      ctx.fillStyle = "rgba(255,255,255,0.16)";
+      drawRoundedRect(ctx, bx, 74, bw, 56, 999);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(state.badgeText.trim(), W / 2, 103);
+    }
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 ${state.fontSize}px 'Segoe UI', sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    wrapLines(ctx, state.titleText, W - 120)
+      .slice(0, 2)
+      .forEach((line, i) => ctx.fillText(line, W / 2, 152 + i * state.fontSize * 1.24));
+
+    if (state.subText.trim()) {
+      const boxY = H - 230;
+      ctx.fillStyle = "rgba(255,255,255,0.11)";
+      drawRoundedRect(ctx, 64, boxY, W - 128, 150, 26);
+      ctx.fill();
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "600 34px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const subLines = wrapLines(ctx, state.subText, W - 190).slice(0, 2);
+      const sy = boxY + 75 - ((subLines.length - 1) * 44) / 2;
+      subLines.forEach((l, i) => ctx.fillText(l, W / 2, sy + i * 44));
+    }
+  }
+
+  function renderBillTemplate(W, H) {
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, state.themeColor);
+    grad.addColorStop(0.55, "#1e293b");
+    grad.addColorStop(1, "#0f172a");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    if (state.badgeText.trim()) {
+      ctx.font = "700 28px 'Segoe UI', sans-serif";
+      const bw = ctx.measureText(state.badgeText.trim()).width + 60;
+      ctx.fillStyle = "#10b981";
+      drawRoundedRect(ctx, (W - bw) / 2, 68, bw, 54, 999);
+      ctx.fill();
+      ctx.fillStyle = "#042f2e";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(state.badgeText.trim(), W / 2, 96);
+    }
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 ${state.fontSize}px 'Segoe UI', sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    wrapLines(ctx, state.titleText, W - 120)
+      .slice(0, 3)
+      .forEach((line, i) => ctx.fillText(line, W / 2, 148 + i * state.fontSize * 1.22));
+
+    const cw = Math.round(W * 0.76);
+    const ch = Math.round(H * 0.57);
+    const cx = Math.round((W - cw) / 2);
+    const cy = Math.round(H * 0.25);
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.48)";
+    ctx.shadowBlur = 45;
+    ctx.shadowOffsetY = 20;
+    ctx.fillStyle = "#ffffff";
+    drawRoundedRect(ctx, cx, cy, cw, ch, 40);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    drawRoundedRect(ctx, cx + 16, cy + 16, cw - 32, ch - 32, 28);
+    ctx.clip();
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(cx + 16, cy + 16, cw - 32, ch - 32);
+    if (state.image) {
+      drawImageFit(ctx, state.image, cx + 16, cy + 16, cw - 32, ch - 32, "contain", state.imgZoom);
+    } else {
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "600 32px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Chưa có ảnh Bill", W / 2, cy + ch / 2);
+    }
+    ctx.restore();
+
+    if (state.subText.trim()) {
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      ctx.font = "600 34px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      wrapLines(ctx, state.subText, W - 140)
+        .slice(0, 2)
+        .forEach((l, i) => ctx.fillText(l, W / 2, cy + ch + 52 + i * 48));
+    }
+  }
+
+  function renderMinimalTemplate(W, H) {
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(0, 0, W, H);
+
+    const headerH = 290;
+    ctx.fillStyle = state.themeColor;
+    ctx.fillRect(0, 0, W, headerH);
+
+    if (state.badgeText.trim()) {
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      ctx.font = "700 26px 'Segoe UI', sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(state.badgeText.trim().toUpperCase(), 64, 54);
+    }
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 ${state.fontSize}px 'Segoe UI', sans-serif`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    wrapLines(ctx, state.titleText, W - 128)
+      .slice(0, 2)
+      .forEach((line, i) => ctx.fillText(line, 64, 108 + i * state.fontSize * 1.2));
+
+    const imgTop = headerH + 44;
+    const imgH = H - headerH - 250;
+    ctx.save();
+    drawRoundedRect(ctx, 56, imgTop, W - 112, imgH, 28);
+    ctx.clip();
+    if (state.image) {
+      drawImageFit(ctx, state.image, 56, imgTop, W - 112, imgH, "cover", state.imgZoom);
+    } else {
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(56, imgTop, W - 112, imgH);
+      ctx.fillStyle = "#64748b";
+      ctx.font = "600 32px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Chưa có ảnh", W / 2, imgTop + imgH / 2);
+    }
+    ctx.restore();
+
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "600 34px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    wrapLines(ctx, state.subText, W - 120)
+      .slice(0, 2)
+      .forEach((l, i) => ctx.fillText(l, W / 2, H - 120 + i * 44));
+  }
+
+  function renderMaskList() {
+    maskListEl.innerHTML = state.masks
+      .map(
+        (m, idx) => `
+        <span class="chip ${m.id === state.selectedMaskId ? "selected" : ""}" data-id="${m.id}">
+          ${escapeHtml(m.label || `Ô #${idx + 1}`)}
+          <button data-del="${m.id}">×</button>
+        </span>`
+      )
+      .join("");
+    maskListEl.querySelectorAll(".chip").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        if (e.target.dataset.del) {
+          state.masks = state.masks.filter((m) => m.id !== e.target.dataset.del);
+          if (state.selectedMaskId === e.target.dataset.del) state.selectedMaskId = null;
+        } else {
+          state.selectedMaskId = el.dataset.id;
+        }
+        renderMaskList();
+        render();
+      });
+    });
+  }
+
+  function addMask(x, y, w, h, label) {
+    const id = `m_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+    state.masks.push({ id, x, y, w, h, label });
+    state.selectedMaskId = id;
+    renderMaskList();
+    render();
+  }
+
+  function getCanvasCoords(evt) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((evt.clientX - rect.left) * canvas.width) / rect.width,
+      y: ((evt.clientY - rect.top) * canvas.height) / rect.height,
+    };
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    const pt = getCanvasCoords(e);
+    for (let i = state.masks.length - 1; i >= 0; i--) {
+      const m = state.masks[i];
+      if (Math.hypot(pt.x - (m.x + m.w), pt.y - (m.y + m.h)) <= 26) {
+        state.selectedMaskId = m.id;
+        dragState = { mode: "resize", maskId: m.id, startX: pt.x, startY: pt.y, orig: { ...m } };
+        canvas.setPointerCapture(e.pointerId);
+        renderMaskList();
+        render();
+        return;
+      }
+      if (pt.x >= m.x && pt.x <= m.x + m.w && pt.y >= m.y && pt.y <= m.y + m.h) {
+        state.selectedMaskId = m.id;
+        dragState = { mode: "move", maskId: m.id, startX: pt.x, startY: pt.y, orig: { ...m } };
+        canvas.setPointerCapture(e.pointerId);
+        renderMaskList();
+        render();
+        return;
+      }
+    }
+    state.selectedMaskId = null;
+    renderMaskList();
+    render();
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    const pt = getCanvasCoords(e);
+    if (!dragState) {
+      let cursor = "default";
+      for (let i = state.masks.length - 1; i >= 0; i--) {
+        const m = state.masks[i];
+        if (Math.hypot(pt.x - (m.x + m.w), pt.y - (m.y + m.h)) <= 26) {
+          cursor = "nwse-resize";
+          break;
+        }
+        if (pt.x >= m.x && pt.x <= m.x + m.w && pt.y >= m.y && pt.y <= m.y + m.h) {
+          cursor = "move";
+          break;
+        }
+      }
+      canvas.style.cursor = cursor;
+      return;
+    }
+    const m = state.masks.find((x) => x.id === dragState.maskId);
+    if (!m) return;
+    if (dragState.mode === "move") {
+      m.x = dragState.orig.x + (pt.x - dragState.startX);
+      m.y = dragState.orig.y + (pt.y - dragState.startY);
+    } else {
+      m.w = Math.max(40, dragState.orig.w + (pt.x - dragState.startX));
+      m.h = Math.max(26, dragState.orig.h + (pt.y - dragState.startY));
+    }
+    render();
+  });
+
+  canvas.addEventListener("pointerup", () => {
+    dragState = null;
+  });
+
+  function loadImageFromFile(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        state.image = img;
+        render();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  imageInput.addEventListener("change", (e) => e.target.files[0] && loadImageFromFile(e.target.files[0]));
+  dropzone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    dropzone.classList.add("dragover");
+  });
+  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+  dropzone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropzone.classList.remove("dragover");
+    if (e.dataTransfer.files[0]) loadImageFromFile(e.dataTransfer.files[0]);
+  });
+
+  logoInput.addEventListener("change", (e) => {
+    if (!e.target.files[0]) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        state.logo = img;
+        render();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(e.target.files[0]);
+  });
+
+  document.querySelectorAll("#templateGrid .seg-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#templateGrid .seg-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      state.template = b.dataset.template;
+      render();
+    })
+  );
+
+  document.querySelectorAll("#aspectSeg .seg-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#aspectSeg .seg-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      state.aspect = b.dataset.aspect;
+      render();
+    })
+  );
+
+  document.querySelectorAll("#maskStyleSeg .seg-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#maskStyleSeg .seg-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      state.maskStyle = b.dataset.maskStyle;
+      render();
+    })
+  );
+
+  document.querySelectorAll(".swatch").forEach((sw) =>
+    sw.addEventListener("click", () => {
+      document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
+      sw.classList.add("active");
+      state.themeColor = sw.dataset.color;
+      render();
+    })
+  );
+
+  badgeTextEl.addEventListener("input", () => {
+    state.badgeText = badgeTextEl.value;
+    localStorage.setItem("tt_img_badge", state.badgeText);
+    scanPolicy();
+    render();
+  });
+  titleTextEl.addEventListener("input", () => {
+    state.titleText = titleTextEl.value;
+    localStorage.setItem("tt_img_title", state.titleText);
+    scanPolicy();
+    render();
+  });
+  subTextEl.addEventListener("input", () => {
+    state.subText = subTextEl.value;
+    localStorage.setItem("tt_img_sub", state.subText);
+    scanPolicy();
+    render();
+  });
+  fileNameInput.addEventListener("input", () => {
+    localStorage.setItem("tt_img_filename", fileNameInput.value);
+  });
+
+  fontSizeRange.addEventListener("input", () => {
+    state.fontSize = Number(fontSizeRange.value);
+    fontSizeVal.textContent = String(state.fontSize);
+    render();
+  });
+  brightnessRange.addEventListener("input", () => {
+    state.brightness = Number(brightnessRange.value);
+    brightnessVal.textContent = `${state.brightness}%`;
+    render();
+  });
+  imgZoomRange.addEventListener("input", () => {
+    state.imgZoom = Number(imgZoomRange.value);
+    imgZoomVal.textContent = `${state.imgZoom}%`;
+    render();
+  });
+
+  document.getElementById("btnAddMask").addEventListener("click", () => {
+    addMask(canvas.width * 0.28, canvas.height * 0.48, 420, 72, `Ô #${state.masks.length + 1}`);
+  });
+
+  document.getElementById("btnQuickBillMasks").addEventListener("click", () => {
+    state.template = "bill";
+    document.querySelectorAll("#templateGrid .seg-btn").forEach((b) =>
+      b.classList.toggle("active", b.dataset.template === "bill")
+    );
+    state.masks = [];
+    addMask(canvas.width * 0.26, canvas.height * 0.44, 480, 62, "Tên");
+    addMask(canvas.width * 0.26, canvas.height * 0.52, 480, 62, "STK");
+    addMask(canvas.width * 0.26, canvas.height * 0.6, 480, 62, "Mã GD");
+  });
+
+  btnClearMasks.addEventListener("click", () => {
+    state.masks = [];
+    state.selectedMaskId = null;
+    renderMaskList();
+    render();
+  });
+
+  btnAutoFix.addEventListener("click", autoFixText);
+
+  function renderCustomRules() {
+    const list = document.getElementById("customRuleList");
+    list.innerHTML = state.customRules
+      .map(
+        (r, i) => `
+        <span class="chip">
+          ${escapeHtml(r.bad)} → ${escapeHtml(r.good)}
+          <button data-rm-rule="${i}">×</button>
+        </span>`
+      )
+      .join("");
+    list.querySelectorAll("[data-rm-rule]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        state.customRules.splice(Number(btn.dataset.rmRule), 1);
+        localStorage.setItem("tt_custom_rules", JSON.stringify(state.customRules));
+        renderCustomRules();
+        scanPolicy();
+      })
+    );
+  }
+
+  document.getElementById("btnAddCustomRule").addEventListener("click", () => {
+    const bad = document.getElementById("customBadWord").value.trim();
+    const good = document.getElementById("customGoodWord").value.trim();
+    if (!bad) return;
+    state.customRules.push({ bad, good: good || "[đã sửa]" });
+    localStorage.setItem("tt_custom_rules", JSON.stringify(state.customRules));
+    document.getElementById("customBadWord").value = "";
+    document.getElementById("customGoodWord").value = "";
+    renderCustomRules();
+    scanPolicy();
+  });
+
+  document.getElementById("btnLoadInputDir").addEventListener("click", async () => {
+    try {
+      const res = await fetch("/api/input-files");
+      const data = await res.json();
+      inputFolderList.classList.remove("hidden");
+      if (!data.files || data.files.length === 0) {
+        inputFolderList.innerHTML = `<span class="muted-tag">Thư mục input đang trống</span>`;
+        return;
+      }
+      inputFolderList.innerHTML = data.files
+        .map((f) => `<span class="chip" data-file="${escapeHtml(f)}">${escapeHtml(f)}</span>`)
+        .join("");
+      inputFolderList.querySelectorAll("[data-file]").forEach((el) =>
+        el.addEventListener("click", () => {
+          const img = new Image();
+          img.onload = () => {
+            state.image = img;
+            fileNameInput.value = el.dataset.file.replace(/\.[^.]+$/, "");
+            render();
+          };
+          img.src = `/input-file/${encodeURIComponent(el.dataset.file)}`;
+        })
+      );
+    } catch (_) {
+      showToast("Lỗi đọc thư mục input");
+    }
+  });
+
+  document.getElementById("btnSaveForm").addEventListener("click", () => {
+    localStorage.setItem(
+      "tt_saved_form",
+      JSON.stringify({
+        template: state.template,
+        aspect: state.aspect,
+        themeColor: state.themeColor,
+        badgeText: state.badgeText,
+        titleText: state.titleText,
+        subText: state.subText,
+        fontSize: state.fontSize,
+        maskStyle: state.maskStyle,
+      })
+    );
+    showToast("Đã lưu mẫu");
+  });
+
+  document.getElementById("btnDownload").addEventListener("click", () => {
+    render(true);
+    const url = canvas.toDataURL("image/png");
+    render(false);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(fileNameInput.value || "tiktok_form").trim()}.png`;
+    a.click();
+  });
+
+  document.getElementById("btnSaveServer").addEventListener("click", async () => {
+    render(true);
+    const imageData = canvas.toDataURL("image/png");
+    render(false);
+    try {
+      const res = await fetch("/api/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageData, filename: fileNameInput.value || "tiktok_form" }),
+      });
+      const data = await res.json();
+      showToast(data.ok ? `Đã lưu: ${data.filename}` : `Lỗi: ${data.error}`);
+    } catch (_) {
+      showToast("Không kết nối được server");
+    }
+  });
+
+  // ===== AUDIO / ADAM AI & GOOGLE TTS =====
+  const ttsTextEl = document.getElementById("ttsText");
+  const ttsFileNameEl = document.getElementById("ttsFileName");
+  const charCountEl = document.getElementById("charCount");
+  const btnGenAudio = document.getElementById("btnGenAudio");
+  const audioResultBox = document.getElementById("audioResultBox");
+  const audioPlayer = document.getElementById("audioPlayer");
+  const audioDownloadLink = document.getElementById("audioDownloadLink");
+  const localSpeedEl = document.getElementById("localSpeed");
+  const localSpeedValEl = document.getElementById("localSpeedVal");
+  const localPitchEl = document.getElementById("localPitch");
+  const localPitchValEl = document.getElementById("localPitchVal");
+
+  state.voiceMode = localStorage.getItem("tt_tts_voiceMode") || "adam";
+
+  // Restore persisted inputs from localStorage
+  function restoreDraftInputs() {
+    const savedText = localStorage.getItem("tt_tts_text");
+    if (savedText !== null) ttsTextEl.value = savedText;
+    const savedFile = localStorage.getItem("tt_tts_filename");
+    if (savedFile !== null) ttsFileNameEl.value = savedFile;
+    const savedSpeed = localStorage.getItem("tt_tts_speed");
+    if (savedSpeed !== null) localSpeedEl.value = savedSpeed;
+    const savedPitch = localStorage.getItem("tt_tts_pitch");
+    if (savedPitch !== null) localPitchEl.value = savedPitch;
+
+    const savedBadge = localStorage.getItem("tt_img_badge");
+    if (savedBadge !== null) { state.badgeText = savedBadge; badgeTextEl.value = savedBadge; }
+    const savedTitle = localStorage.getItem("tt_img_title");
+    if (savedTitle !== null) { state.titleText = savedTitle; titleTextEl.value = savedTitle; }
+    const savedSub = localStorage.getItem("tt_img_sub");
+    if (savedSub !== null) { state.subText = savedSub; subTextEl.value = savedSub; }
+    const savedImgFile = localStorage.getItem("tt_img_filename");
+    if (savedImgFile !== null) fileNameInput.value = savedImgFile;
+
+    charCountEl.textContent = `${ttsTextEl.value.length} ký tự`;
+    localSpeedValEl.textContent = `${(Number(localSpeedEl.value) / 100).toFixed(2)}x`;
+    const pv = Number(localPitchEl.value) / 10;
+    localPitchValEl.textContent = `${pv > 0 ? "+" : ""}${pv.toFixed(1)}`;
+    document.querySelectorAll("#voiceModeSeg .seg-btn").forEach((x) =>
+      x.classList.toggle("active", x.dataset.voiceMode === state.voiceMode)
+    );
+  }
+
+  ttsTextEl.addEventListener("input", () => {
+    localStorage.setItem("tt_tts_text", ttsTextEl.value);
+    charCountEl.textContent = `${ttsTextEl.value.length} ký tự`;
+  });
+
+  ttsFileNameEl.addEventListener("input", () => {
+    localStorage.setItem("tt_tts_filename", ttsFileNameEl.value);
+  });
+
+  // Insert emotion tag at cursor
+  document.querySelectorAll(".emo-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const tag = chip.dataset.tag + " ";
+      const start = ttsTextEl.selectionStart ?? ttsTextEl.value.length;
+      const end = ttsTextEl.selectionEnd ?? ttsTextEl.value.length;
+      const before = ttsTextEl.value.slice(0, start);
+      const after = ttsTextEl.value.slice(end);
+      const prefix = before && !before.endsWith("\n") && !before.endsWith(" ") ? "\n" : "";
+      ttsTextEl.value = before + prefix + tag + after;
+      const pos = (before + prefix + tag).length;
+      ttsTextEl.focus();
+      ttsTextEl.setSelectionRange(pos, pos);
+      ttsTextEl.dispatchEvent(new Event("input"));
+    });
+  });
+
+  document.querySelectorAll("#voiceModeSeg .seg-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#voiceModeSeg .seg-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      state.voiceMode = b.dataset.voiceMode;
+      localStorage.setItem("tt_tts_voiceMode", state.voiceMode);
+    })
+  );
+
+  localSpeedEl.addEventListener("input", () => {
+    localStorage.setItem("tt_tts_speed", localSpeedEl.value);
+    localSpeedValEl.textContent = `${(Number(localSpeedEl.value) / 100).toFixed(2)}x`;
+  });
+
+  localPitchEl.addEventListener("input", () => {
+    localStorage.setItem("tt_tts_pitch", localPitchEl.value);
+    const v = Number(localPitchEl.value) / 10;
+    localPitchValEl.textContent = `${v > 0 ? "+" : ""}${v.toFixed(1)}`;
+  });
+
+  // Prominent - / + stepper buttons
+  document.querySelectorAll(".step-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = document.getElementById(btn.dataset.stepTarget);
+      if (!target) return;
+      const step = Number(btn.dataset.step);
+      const min = Number(target.min);
+      const max = Number(target.max);
+      const next = Math.max(min, Math.min(max, Number(target.value) + step));
+      target.value = String(next);
+      target.dispatchEvent(new Event("input"));
+    });
+  });
+
+  btnGenAudio.addEventListener("click", async () => {
+    const text = ttsTextEl.value.trim();
+    if (!text) {
+      showToast("Nhập nội dung cần đọc trước");
+      return;
+    }
+    btnGenAudio.disabled = true;
+    btnGenAudio.textContent = state.voiceMode === "adam" ? "Đang tạo..." : "Đang tạo...";
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          voiceMode: state.voiceMode,
+          text,
+          filename: document.getElementById("ttsFileName").value.trim(),
+          speed: Number(localSpeedEl.value) / 100,
+          pitch: Number(localPitchEl.value) / 10,
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(`Lỗi: ${data.error}`);
+      } else {
+        audioPlayer.src = `${data.url}?t=${Date.now()}`;
+        audioDownloadLink.href = data.url;
+        audioDownloadLink.download = data.filename;
+        audioResultBox.classList.remove("hidden");
+        audioPlayer.play().catch(() => {});
+        showToast(`Đã lưu: fileSave/${data.folder}/${data.filename}`);
+      }
+    } catch (_) {
+      showToast("Không kết nối được server TTS");
+    } finally {
+      btnGenAudio.disabled = false;
+      btnGenAudio.innerHTML = `<i data-lucide="play" class="w-4 h-4 fill-current"></i><span>Tạo giọng nói</span>`;
+      if (window.lucide) lucide.createIcons();
+    }
+  });
+
+  // ===== PAYOS QR & VA GENERATOR =====
+  const BANK_BINS = {
+    "970422": "MB Bank",
+    "970415": "VietinBank",
+    "970418": "BIDV",
+    "970436": "Vietcombank",
+    "970407": "Techcombank",
+    "970416": "ACB",
+    "970432": "VPBank",
+    "970423": "TPBank",
+    "970403": "Sacombank",
+    "970452": "KienlongBank",
+    "970448": "OCB",
+    "970426": "MSB",
+    "970441": "VIB",
+    "970405": "Agribank",
+  };
+
+  const qrAmountEl = document.getElementById("qrAmount");
+  const qrDescEl = document.getElementById("qrDesc");
+  const payosClientIdEl = document.getElementById("payosClientId");
+  const payosApiKeyEl = document.getElementById("payosApiKey");
+  const payosChecksumKeyEl = document.getElementById("payosChecksumKey");
+  const payosKeyStateEl = document.getElementById("payosKeyState");
+  const payosKeyDetails = document.getElementById("payosKeyDetails");
+  const btnCreateQr = document.getElementById("btnCreateQr");
+  const qrEmptyState = document.getElementById("qrEmptyState");
+  const qrResultPanel = document.getElementById("qrResultPanel");
+  const qrCanvas = document.getElementById("qrCanvas");
+  const qrOrderCodeEl = document.getElementById("qrOrderCode");
+  const qrStatusPill = document.getElementById("qrStatusPill");
+  const qrBankNameEl = document.getElementById("qrBankName");
+  const qrAccountNumEl = document.getElementById("qrAccountNum");
+  const qrAccountNameEl = document.getElementById("qrAccountName");
+  const qrAmountDisplayEl = document.getElementById("qrAmountDisplay");
+
+  let lastQrData = null;
+
+  function updatePayosKeyState() {
+    const ok = payosClientIdEl.value.trim() && payosApiKeyEl.value.trim() && payosChecksumKeyEl.value.trim();
+    payosKeyStateEl.textContent = ok ? "Đã cấu hình" : "Chưa nhập";
+    payosKeyStateEl.className = ok ? "text-[11px] text-emerald-400" : "text-[11px] text-amber-400";
+    if (!ok) payosKeyDetails.open = true;
+  }
+
+  function initPayosInputs() {
+    payosClientIdEl.value = localStorage.getItem("tt_payos_cid") || "";
+    payosApiKeyEl.value = localStorage.getItem("tt_payos_key") || "";
+    payosChecksumKeyEl.value = localStorage.getItem("tt_payos_chk") || "";
+    const savedAmt = localStorage.getItem("tt_qr_amt");
+    if (savedAmt) qrAmountEl.value = savedAmt;
+    const savedDesc = localStorage.getItem("tt_qr_desc");
+    if (savedDesc !== null) qrDescEl.value = savedDesc;
+    updatePayosKeyState();
+  }
+
+  [
+    [payosClientIdEl, "tt_payos_cid"],
+    [payosApiKeyEl, "tt_payos_key"],
+    [payosChecksumKeyEl, "tt_payos_chk"],
+    [qrAmountEl, "tt_qr_amt"],
+    [qrDescEl, "tt_qr_desc"],
+  ].forEach(([el, key]) => {
+    el.addEventListener("input", () => {
+      localStorage.setItem(key, el.value);
+      updatePayosKeyState();
+    });
+  });
+
+  document.querySelectorAll(".qr-amt").forEach((b) =>
+    b.addEventListener("click", () => {
+      qrAmountEl.value = b.dataset.amt;
+      localStorage.setItem("tt_qr_amt", qrAmountEl.value);
+    })
+  );
+
+  function setQrStatusUI(status) {
+    if (status === "PAID") {
+      qrStatusPill.textContent = "Đã thanh toán ✅";
+      qrStatusPill.className = "dot-pill ok";
+    } else if (status === "CANCELLED") {
+      qrStatusPill.textContent = "Đã hủy";
+      qrStatusPill.className = "dot-pill warn";
+    } else {
+      qrStatusPill.textContent = "Đang chờ thanh toán";
+      qrStatusPill.className = "dot-pill warn";
+    }
+  }
+
+  btnCreateQr.addEventListener("click", async () => {
+    const clientId = payosClientIdEl.value.trim();
+    const apiKey = payosApiKeyEl.value.trim();
+    const checksumKey = payosChecksumKeyEl.value.trim();
+    if (!clientId || !apiKey || !checksumKey) {
+      payosKeyDetails.open = true;
+      showToast("Nhập đủ Client ID, API Key, Checksum Key của PayOS trước");
+      return;
+    }
+    const amount = Number(qrAmountEl.value || 0);
+    if (amount < 2000) {
+      showToast("Số tiền tối thiểu là 2.000đ");
+      return;
+    }
+    btnCreateQr.disabled = true;
+    btnCreateQr.textContent = "Đang tạo QR...";
+    try {
+      const res = await fetch("/api/payos/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId,
+          apiKey,
+          checksumKey,
+          amount,
+          description: qrDescEl.value.trim() || "Thanh toan",
+        }),
+      });
+      const out = await res.json();
+      if (!out.ok) {
+        showToast(`Lỗi: ${out.error}`);
+        return;
+      }
+      const d = out.data;
+      lastQrData = d;
+      qrEmptyState.classList.add("hidden");
+      qrResultPanel.classList.remove("hidden");
+      qrOrderCodeEl.textContent = String(d.orderCode || "—");
+      qrBankNameEl.textContent = BANK_BINS[d.bin] ? `${BANK_BINS[d.bin]} (${d.bin})` : d.bin || "—";
+      qrAccountNumEl.textContent = d.accountNumber || "—";
+      qrAccountNameEl.textContent = d.accountName || "—";
+      qrAmountDisplayEl.textContent = `${Number(d.amount || amount).toLocaleString("vi-VN")} đ`;
+      setQrStatusUI(d.status || "PENDING");
+
+      if (window.QRCode && d.qrCode) {
+        await window.QRCode.toCanvas(qrCanvas, d.qrCode, {
+          width: 260,
+          margin: 1,
+          color: { dark: "#09090b", light: "#ffffff" },
+        });
+      }
+      showToast("Đã tạo mã QR & tài khoản VA!");
+    } catch (_) {
+      showToast("Lỗi kết nối PayOS");
+    } finally {
+      btnCreateQr.disabled = false;
+      btnCreateQr.innerHTML = `<i data-lucide="qr-code" class="w-4 h-4"></i><span>Tạo mã QR &amp; VA</span>`;
+      if (window.lucide) lucide.createIcons();
+    }
+  });
+
+  document.getElementById("btnCopyVa").addEventListener("click", () => {
+    if (!lastQrData || !lastQrData.accountNumber) return;
+    navigator.clipboard.writeText(lastQrData.accountNumber).then(() => showToast(`Đã copy STK VA: ${lastQrData.accountNumber}`));
+  });
+
+  document.getElementById("btnCheckQrStatus").addEventListener("click", async () => {
+    if (!lastQrData || !lastQrData.orderCode) return;
+    try {
+      const res = await fetch("/api/payos/status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId: payosClientIdEl.value.trim(),
+          apiKey: payosApiKeyEl.value.trim(),
+          orderCode: lastQrData.orderCode,
+        }),
+      });
+      const out = await res.json();
+      if (out.ok && out.data) {
+        setQrStatusUI(out.data.status);
+        showToast(out.data.status === "PAID" ? "✅ Khách đã thanh toán!" : `Trạng thái: ${out.data.status}`);
+      } else {
+        showToast(`Lỗi: ${out.error || "Không kiểm tra được"}`);
+      }
+    } catch (_) {
+      showToast("Lỗi kiểm tra trạng thái");
+    }
+  });
+
+  document.getElementById("btnDownloadQr").addEventListener("click", () => {
+    if (!lastQrData) return;
+    const url = qrCanvas.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `QR_${lastQrData.orderCode || "payos"}.png`;
+    a.click();
+  });
+
+  // Init
+  loadSavedForm();
+  restoreDraftInputs();
+  initPayosInputs();
+  renderCustomRules();
+  renderMaskList();
+  scanPolicy();
+  render();
+  switchTab(localStorage.getItem("tt_active_tab") || "audio");
+
+  // Lightweight live-reload when static files change
+  let lastStaticVer = null;
+  setInterval(async () => {
+    try {
+      const r = await fetch("/api/static-version");
+      const d = await r.json();
+      if (lastStaticVer === null) lastStaticVer = d.v;
+      else if (d.v && d.v !== lastStaticVer) location.reload();
+    } catch (_) {}
+  }, 1500);
+})();

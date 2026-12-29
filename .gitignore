@@ -1,0 +1,7 @@
+venv/
+models/
+output/
+fileSave/
+input/
+__pycache__/
+*.pyc
