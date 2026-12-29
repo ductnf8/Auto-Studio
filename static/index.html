@@ -61,6 +61,10 @@
 
     <!-- Right Actions -->
     <div class="hidden items-center gap-2" id="imageActions">
+      <button id="btnPreviewImg" class="btn-ghost" data-tip="Xem trước ảnh hoàn chỉnh (ẩn khung kéo ô che)">
+        <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+        <span>Xem trước</span>
+      </button>
       <button id="btnSaveForm" class="btn-ghost tip-right" data-tip="Lưu form hiện tại cho lần mở sau">
         <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
         <span>Lưu mẫu</span>
@@ -110,22 +114,23 @@
       <section class="space-y-3">
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <span class="label-xs">Form</span>
-            <span class="info-btn" data-tip="Khách: ảnh sản phẩm/feedback • Bill CK: khung thẻ sang trọng cho bill • Tối giản: header sạch">
+            <span class="label-xs">Chế độ</span>
+            <span class="info-btn" data-tip="Ảnh gốc: chỉnh trực tiếp trên ảnh bạn tải lên (không thêm khung) • Bill CK: khung thẻ cho bill • Khách: khung nền TikTok">
               <i data-lucide="info" class="w-3 h-3"></i>
             </span>
           </div>
           <div class="seg-group grid-cols-3" id="templateGrid">
-            <button class="seg-btn active" data-template="customer">Khách</button>
+            <button class="seg-btn active" data-template="direct">Ảnh gốc</button>
             <button class="seg-btn" data-template="bill">Bill CK</button>
-            <button class="seg-btn" data-template="minimal">Tối giản</button>
+            <button class="seg-btn" data-template="customer">Khách</button>
           </div>
         </div>
 
         <div class="space-y-2">
           <span class="label-xs">Tỷ lệ</span>
-          <div class="seg-group grid-cols-3" id="aspectSeg">
-            <button class="seg-btn active" data-aspect="9:16">9:16</button>
+          <div class="seg-group grid-cols-4" id="aspectSeg">
+            <button class="seg-btn active" data-aspect="original">Gốc</button>
+            <button class="seg-btn" data-aspect="9:16">9:16</button>
             <button class="seg-btn" data-aspect="3:4">3:4</button>
             <button class="seg-btn" data-aspect="1:1">1:1</button>
           </div>
@@ -176,21 +181,40 @@
 
       <!-- Logo & Adjustments -->
       <section class="space-y-3">
-        <span class="label-xs">Logo &amp; Ảnh</span>
-        <label class="btn-ghost w-full justify-center py-1.5 cursor-pointer">
-          <i data-lucide="badge-plus" class="w-3.5 h-3.5"></i>
-          <span>Tải Logo</span>
-          <input type="file" id="logoInput" accept="image/*" hidden />
-        </label>
+        <div class="flex items-center justify-between">
+          <span class="label-xs">Chỉnh ảnh &amp; Logo</span>
+          <button id="btnResetAdjust" class="text-[11px] text-zinc-400 hover:text-white">Reset</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <label class="btn-ghost justify-center py-1.5 cursor-pointer">
+            <i data-lucide="badge-plus" class="w-3.5 h-3.5"></i>
+            <span>Logo</span>
+            <input type="file" id="logoInput" accept="image/*" hidden />
+          </label>
+          <button id="btnRotateImg" class="btn-ghost justify-center py-1.5">
+            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+            <span>Xoay 90°</span>
+          </button>
+        </div>
         <div class="space-y-2.5 pt-1">
           <div class="slider-row">
             <span class="text-xs text-zinc-400">Sáng</span>
-            <input type="range" id="brightnessRange" min="70" max="135" value="100" />
+            <input type="range" id="brightnessRange" min="60" max="150" value="100" />
             <span id="brightnessVal" class="text-[11px] text-zinc-400 tabular-nums text-right">100%</span>
           </div>
           <div class="slider-row">
+            <span class="text-xs text-zinc-400">T.phản</span>
+            <input type="range" id="contrastRange" min="60" max="150" value="100" />
+            <span id="contrastVal" class="text-[11px] text-zinc-400 tabular-nums text-right">100%</span>
+          </div>
+          <div class="slider-row">
+            <span class="text-xs text-zinc-400">Màu</span>
+            <input type="range" id="saturateRange" min="0" max="180" value="100" />
+            <span id="saturateVal" class="text-[11px] text-zinc-400 tabular-nums text-right">100%</span>
+          </div>
+          <div class="slider-row">
             <span class="text-xs text-zinc-400">Zoom</span>
-            <input type="range" id="imgZoomRange" min="60" max="150" value="100" />
+            <input type="range" id="imgZoomRange" min="60" max="160" value="100" />
             <span id="imgZoomVal" class="text-[11px] text-zinc-400 tabular-nums text-right">100%</span>
           </div>
         </div>
@@ -217,9 +241,9 @@
       <!-- Text Inputs -->
       <section class="space-y-2.5">
         <span class="label-xs">Văn bản</span>
-        <input type="text" id="badgeText" class="field" value="FEEDBACK KHÁCH YÊU" placeholder="Nhãn nhỏ..." />
-        <textarea id="titleText" rows="3" class="field" placeholder="Tiêu đề chính...">Cảm ơn khách yêu đã tin tưởng ủng hộ đơn hôm nay ạ!</textarea>
-        <textarea id="subText" rows="2" class="field" placeholder="Ghi chú dưới...">Cần tư vấn thêm nhắn ngay cho shop nhé</textarea>
+        <input type="text" id="badgeText" class="field" value="" placeholder="Nhãn nhỏ (để trống nếu không dùng)..." />
+        <textarea id="titleText" rows="3" class="field" placeholder="Tiêu đề chính (để trống nếu không dùng)..."></textarea>
+        <textarea id="subText" rows="2" class="field" placeholder="Ghi chú dưới (để trống nếu không dùng)..."></textarea>
         <div class="slider-row pt-1">
           <span class="text-xs text-zinc-400">Cỡ chữ</span>
           <input type="range" id="fontSizeRange" min="32" max="84" value="54" />
@@ -474,6 +498,30 @@
       </div>
     </div>
   </main>
+
+  <!-- FULLSCREEN IMAGE PREVIEW MODAL -->
+  <div id="previewModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-6 gap-4">
+    <div class="w-full max-w-5xl flex items-center justify-between">
+      <span id="previewModalInfo" class="text-xs text-zinc-400 tabular-nums">Xem trước ảnh xuất</span>
+      <div class="flex items-center gap-2">
+        <button id="btnModalSave" class="btn-secondary">
+          <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+          <span>Lưu máy</span>
+        </button>
+        <button id="btnModalDownload" class="btn-white">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Tải PNG</span>
+        </button>
+        <button id="btnClosePreview" class="btn-ghost">
+          <i data-lucide="x" class="w-4 h-4"></i>
+          <span>Đóng</span>
+        </button>
+      </div>
+    </div>
+    <div class="flex-1 min-h-0 flex items-center justify-center w-full">
+      <img id="previewModalImg" alt="Preview" class="max-w-full max-h-full rounded-2xl shadow-2xl ring-1 ring-white/15 object-contain" />
+    </div>
+  </div>
 
   <div id="toast" class="hidden fixed bottom-5 right-5 bg-zinc-900 border border-white/15 text-zinc-100 px-4 py-2.5 rounded-xl text-xs font-medium shadow-2xl z-50"></div>
 

@@ -26,16 +26,19 @@
   ];
 
   const state = {
-    template: "customer",
-    aspect: "9:16",
+    template: "direct",
+    aspect: "original",
     themeColor: "#111827",
     image: null,
     logo: null,
-    badgeText: "FEEDBACK KHÁCH YÊU",
-    titleText: "Cảm ơn khách yêu đã tin tưởng ủng hộ đơn hôm nay ạ!",
-    subText: "Cần tư vấn thêm nhắn ngay cho shop nhé ✨",
+    badgeText: "",
+    titleText: "",
+    subText: "",
     fontSize: 54,
     brightness: 100,
+    contrast: 100,
+    saturate: 100,
+    rotation: 0,
     imgZoom: 100,
     maskStyle: "blur",
     masks: [],
@@ -58,6 +61,10 @@
   const fontSizeVal = document.getElementById("fontSizeVal");
   const brightnessRange = document.getElementById("brightnessRange");
   const brightnessVal = document.getElementById("brightnessVal");
+  const contrastRange = document.getElementById("contrastRange");
+  const contrastVal = document.getElementById("contrastVal");
+  const saturateRange = document.getElementById("saturateRange");
+  const saturateVal = document.getElementById("saturateVal");
   const imgZoomRange = document.getElementById("imgZoomRange");
   const imgZoomVal = document.getElementById("imgZoomVal");
   const maskListEl = document.getElementById("maskList");
@@ -222,18 +229,24 @@
   }
 
   function drawImageFit(context, img, boxX, boxY, boxW, boxH, mode = "cover", zoomPct = 100) {
+    const rot = ((state.rotation % 360) + 360) % 360;
+    const swapped = rot === 90 || rot === 270;
+    const srcW = swapped ? img.height : img.width;
+    const srcH = swapped ? img.width : img.height;
+
     const scaleBase =
       mode === "contain"
-        ? Math.min(boxW / img.width, boxH / img.height)
-        : Math.max(boxW / img.width, boxH / img.height);
+        ? Math.min(boxW / srcW, boxH / srcH)
+        : Math.max(boxW / srcW, boxH / srcH);
     const scale = scaleBase * (zoomPct / 100);
     const dw = img.width * scale;
     const dh = img.height * scale;
-    const dx = boxX + (boxW - dw) / 2;
-    const dy = boxY + (boxH - dh) / 2;
+
     context.save();
-    context.filter = `brightness(${state.brightness}%)`;
-    context.drawImage(img, dx, dy, dw, dh);
+    context.filter = `brightness(${state.brightness}%) contrast(${state.contrast}%) saturate(${state.saturate}%)`;
+    context.translate(boxX + boxW / 2, boxY + boxH / 2);
+    if (rot !== 0) context.rotate((rot * Math.PI) / 180);
+    context.drawImage(img, -dw / 2, -dh / 2, dw, dh);
     context.restore();
   }
 
@@ -300,8 +313,83 @@
     }
   }
 
+  function getTargetDimensions() {
+    if (state.aspect === "original" && state.image) {
+      const rot = ((state.rotation % 360) + 360) % 360;
+      const swapped = rot === 90 || rot === 270;
+      let w = swapped ? state.image.height : state.image.width;
+      let h = swapped ? state.image.width : state.image.height;
+      const maxDim = 1920;
+      if (Math.max(w, h) > maxDim) {
+        const s = maxDim / Math.max(w, h);
+        w = Math.round(w * s);
+        h = Math.round(h * s);
+      }
+      return { w, h };
+    }
+    return ASPECTS[state.aspect] || ASPECTS["9:16"];
+  }
+
+  function renderDirectTemplate(W, H) {
+    ctx.fillStyle = "#09090b";
+    ctx.fillRect(0, 0, W, H);
+    if (state.image) {
+      drawImageFit(ctx, state.image, 0, 0, W, H, state.aspect === "original" ? "contain" : "cover", state.imgZoom);
+    } else {
+      ctx.fillStyle = "rgba(255,255,255,0.04)";
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.font = "600 32px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Tải ảnh lên để chỉnh sửa trực tiếp", W / 2, H / 2);
+    }
+
+    // Optional text overlays only when user actually enters text
+    if (state.badgeText.trim()) {
+      ctx.font = "700 26px 'Segoe UI', sans-serif";
+      const bw = ctx.measureText(state.badgeText.trim()).width + 48;
+      ctx.fillStyle = "rgba(0,0,0,0.62)";
+      drawRoundedRect(ctx, (W - bw) / 2, 48, bw, 52, 999);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(state.badgeText.trim(), W / 2, 74);
+    }
+
+    if (state.titleText.trim()) {
+      ctx.font = `800 ${state.fontSize}px 'Segoe UI', sans-serif`;
+      const lines = wrapLines(ctx, state.titleText, W - 120).slice(0, 3);
+      const lineH = state.fontSize * 1.24;
+      const boxH = lines.length * lineH + 36;
+      const boxY = state.badgeText.trim() ? 120 : 48;
+      ctx.fillStyle = "rgba(0,0,0,0.58)";
+      drawRoundedRect(ctx, 44, boxY, W - 88, boxH, 20);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      lines.forEach((l, i) => ctx.fillText(l, W / 2, boxY + 18 + i * lineH));
+    }
+
+    if (state.subText.trim()) {
+      ctx.font = "600 32px 'Segoe UI', sans-serif";
+      const lines = wrapLines(ctx, state.subText, W - 120).slice(0, 2);
+      const boxH = lines.length * 44 + 34;
+      const boxY = H - boxH - 44;
+      ctx.fillStyle = "rgba(0,0,0,0.62)";
+      drawRoundedRect(ctx, 44, boxY, W - 88, boxH, 18);
+      ctx.fill();
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      lines.forEach((l, i) => ctx.fillText(l, W / 2, boxY + 18 + i * 44));
+    }
+  }
+
   function render(forExport = false) {
-    const dim = ASPECTS[state.aspect];
+    const dim = getTargetDimensions();
     if (canvas.width !== dim.w || canvas.height !== dim.h) {
       canvas.width = dim.w;
       canvas.height = dim.h;
@@ -312,7 +400,8 @@
     btnClearMasks.classList.toggle("hidden", state.masks.length === 0);
 
     ctx.clearRect(0, 0, W, H);
-    if (state.template === "customer") renderCustomerTemplate(W, H);
+    if (state.template === "direct") renderDirectTemplate(W, H);
+    else if (state.template === "customer") renderCustomerTemplate(W, H);
     else if (state.template === "bill") renderBillTemplate(W, H);
     else renderMinimalTemplate(W, H);
 
@@ -722,10 +811,68 @@
     brightnessVal.textContent = `${state.brightness}%`;
     render();
   });
+  contrastRange.addEventListener("input", () => {
+    state.contrast = Number(contrastRange.value);
+    contrastVal.textContent = `${state.contrast}%`;
+    render();
+  });
+  saturateRange.addEventListener("input", () => {
+    state.saturate = Number(saturateRange.value);
+    saturateVal.textContent = `${state.saturate}%`;
+    render();
+  });
   imgZoomRange.addEventListener("input", () => {
     state.imgZoom = Number(imgZoomRange.value);
     imgZoomVal.textContent = `${state.imgZoom}%`;
     render();
+  });
+
+  document.getElementById("btnRotateImg").addEventListener("click", () => {
+    state.rotation = (state.rotation + 90) % 360;
+    render();
+  });
+
+  document.getElementById("btnResetAdjust").addEventListener("click", () => {
+    state.brightness = 100;
+    state.contrast = 100;
+    state.saturate = 100;
+    state.rotation = 0;
+    state.imgZoom = 100;
+    brightnessRange.value = "100";
+    contrastRange.value = "100";
+    saturateRange.value = "100";
+    imgZoomRange.value = "100";
+    brightnessVal.textContent = "100%";
+    contrastVal.textContent = "100%";
+    saturateVal.textContent = "100%";
+    imgZoomVal.textContent = "100%";
+    render();
+  });
+
+  // Preview Lightbox Modal
+  const previewModal = document.getElementById("previewModal");
+  const previewModalImg = document.getElementById("previewModalImg");
+  const previewModalInfo = document.getElementById("previewModalInfo");
+
+  document.getElementById("btnPreviewImg").addEventListener("click", () => {
+    render(true);
+    previewModalImg.src = canvas.toDataURL("image/png");
+    previewModalInfo.textContent = `Xem trước ảnh xuất • ${canvas.width} × ${canvas.height}`;
+    render(false);
+    previewModal.classList.remove("hidden");
+  });
+
+  document.getElementById("btnClosePreview").addEventListener("click", () => {
+    previewModal.classList.add("hidden");
+  });
+  previewModal.addEventListener("click", (e) => {
+    if (e.target === previewModal) previewModal.classList.add("hidden");
+  });
+  document.getElementById("btnModalDownload").addEventListener("click", () => {
+    document.getElementById("btnDownload").click();
+  });
+  document.getElementById("btnModalSave").addEventListener("click", () => {
+    document.getElementById("btnSaveServer").click();
   });
 
   document.getElementById("btnAddMask").addEventListener("click", () => {
