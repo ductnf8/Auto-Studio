@@ -139,20 +139,20 @@ def _gtts_generate(text: str, lang: str, out_path: Path, speed: float = 1.0, pit
 
 
 def _payos_request(method: str, path: str, client_id: str, api_key: str, body: dict | None = None):
+    import requests
+
     url = f"https://api-merchant.payos.vn{path}"
-    data = json.dumps(body).encode("utf-8") if body is not None else None
     headers = {
         "x-client-id": client_id.strip(),
         "x-api-key": api_key.strip(),
         "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "AutoStudio/1.0",
     }
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        raw = e.read().decode("utf-8", errors="ignore")
-        raise RuntimeError(f"PayOS HTTP {e.code}: {raw[:240]}")
+    resp = requests.request(method, url, headers=headers, json=body, timeout=20)
+    if resp.status_code >= 400:
+        raise RuntimeError(f"PayOS HTTP {resp.status_code}: {resp.text[:240]}")
+    return resp.json()
 
 
 def _payos_create_qr(client_id: str, api_key: str, checksum_key: str, amount: int, description: str):
