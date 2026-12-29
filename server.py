@@ -2,13 +2,16 @@ import asyncio
 import base64
 import hashlib
 import hmac
+import io
 import json
 import os
 import re
+import shutil
 import time
 import urllib.error
 import urllib.request
 import webbrowser
+import zipfile
 from datetime import datetime, timedelta
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,6 +22,8 @@ STATIC_DIR = BASE_DIR / "static"
 INPUT_DIR = BASE_DIR / "input"
 OUTPUT_DIR = BASE_DIR / "output"
 FILE_SAVE_DIR = BASE_DIR / "fileSave"
+HISTORY_DIR = BASE_DIR / "history"
+HISTORY_META = HISTORY_DIR / "meta.json"
 VOICES_DIR = BASE_DIR / "voices"
 VOICES_META = VOICES_DIR / "meta.json"
 PAYOS_CONFIG = BASE_DIR / "payos_config.json"
@@ -33,9 +38,25 @@ def _load_payos_config():
             return {}
     return {}
 
+
+def _load_history():
+    if HISTORY_META.is_file():
+        try:
+            items = json.loads(HISTORY_META.read_text(encoding="utf-8"))
+            return [it for it in items if (HISTORY_DIR / it.get("file", "")).is_file()]
+        except Exception:
+            return []
+    return []
+
+
+def _save_history(items: list):
+    HISTORY_META.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 INPUT_DIR.mkdir(exist_ok=True)
 OUTPUT_DIR.mkdir(exist_ok=True)
 FILE_SAVE_DIR.mkdir(exist_ok=True)
+HISTORY_DIR.mkdir(exist_ok=True)
 VOICES_DIR.mkdir(exist_ok=True)
 
 ELEVENLABS_ADAM_ID = "pNInz6obpgDQGcFmaJgB"
@@ -317,6 +338,11 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
         if parsed.path.startswith("/output-file/"):
             filename = os.path.basename(parsed.path[len("/output-file/"):])
             return self._serve_file(OUTPUT_DIR / filename, OUTPUT_DIR)
+        if parsed.path == "/api/history":
+            return self._send_json({"items": _load_history()})
+        if parsed.path.startswith("/history-file/"):
+            filename = os.path.basename(parsed.path[len("/history-file/"):])
+            return self._serve_file(HISTORY_DIR / filename, HISTORY_DIR)
         if parsed.path.startswith("/saved-file/"):
             rel = parsed.path[len("/saved-file/"):].lstrip("/")
             return self._serve_file(FILE_SAVE_DIR / rel, FILE_SAVE_DIR)
@@ -381,12 +407,21 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                 if not text:
                     return self._send_json({"ok": False, "error": "Vui lòng nhập nội dung cần đọc."}, 400)
                 voice_mode = payload.get("voiceMode", "adam")
-                prefix = payload.get("filename", "")
-                session_dir = _get_session_folder()
-                out_path = _resolve_unique_path(session_dir, prefix, ".mp3")
+                prefix = (payload.get("filename") or "").strip()
+                save_history = bool(payload.get("saveHistory", True))
+                safe_base = re.sub(r"[^a-zA-Z0-9_\-]", "_", prefix).strip("_") or f"{voice_mode}_voice"
 
                 speed = float(payload.get("speed", 1.0))
                 pitch = float(payload.get("pitch", 0.0))
+
+                if save_history:
+                    item_id = f"h_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{int(time.time() * 1000) % 1000:03d}"
+                    stored_name = f"{item_id}.mp3"
+                    out_path = HISTORY_DIR / stored_name
+                else:
+                    item_id = None
+                    stored_name = "_preview.mp3"
+                    out_path = HISTORY_DIR / stored_name
 
                 if voice_mode == "google":
                     _gtts_generate(text, "vi", out_path, speed=speed, pitch=pitch)
@@ -411,14 +446,97 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                         voices_meta=meta,
                     )
 
-                rel_url = f"/saved-file/{session_dir.name}/{out_path.name}"
+                display_name = f"{safe_base}.mp3"
+                rel_url = f"/history-file/{stored_name}"
+
+                if save_history:
+                    items = _load_history()
+                    items.insert(0, {
+                        "id": item_id,
+                        "file": stored_name,
+                        "displayName": display_name,
+                        "baseName": safe_base,
+                        "voiceMode": voice_mode,
+                        "preview": text[:90].replace("\n", " "),
+                        "createdAt": datetime.now().strftime("%H:%M %d/%m"),
+                        "url": rel_url,
+                    })
+                    _save_history(items[:100])
+
+                return self._send_json({
+                    "ok": True,
+                    "savedToHistory": save_history,
+                    "id": item_id,
+                    "filename": display_name,
+                    "url": rel_url,
+                })
+            except Exception as exc:
+                return self._send_json({"ok": False, "error": str(exc)}, 500)
+
+        if parsed.path == "/api/history/delete":
+            try:
+                ids = set(payload.get("ids") or [])
+                items = _load_history()
+                kept = []
+                for it in items:
+                    if it.get("id") in ids:
+                        p = HISTORY_DIR / it.get("file", "")
+                        if p.is_file():
+                            p.unlink(missing_ok=True)
+                    else:
+                        kept.append(it)
+                _save_history(kept)
+                return self._send_json({"ok": True, "items": kept})
+            except Exception as exc:
+                return self._send_json({"ok": False, "error": str(exc)}, 500)
+
+        if parsed.path == "/api/history/save-to-folder":
+            try:
+                ids = set(payload.get("ids") or [])
+                items = _load_history()
+                session_dir = _get_session_folder()
+                saved_files = []
+                for it in items:
+                    if it.get("id") in ids:
+                        src = HISTORY_DIR / it.get("file", "")
+                        if src.is_file():
+                            dst = _resolve_unique_path(session_dir, it.get("baseName", ""), ".mp3")
+                            shutil.copy2(src, dst)
+                            saved_files.append(dst.name)
                 return self._send_json({
                     "ok": True,
                     "folder": session_dir.name,
-                    "filename": out_path.name,
-                    "url": rel_url,
-                    "path": str(out_path),
+                    "files": saved_files,
                 })
+            except Exception as exc:
+                return self._send_json({"ok": False, "error": str(exc)}, 500)
+
+        if parsed.path == "/api/history/download-zip":
+            try:
+                ids = set(payload.get("ids") or [])
+                items = [it for it in _load_history() if it.get("id") in ids]
+                if not items:
+                    return self._send_json({"ok": False, "error": "Chưa chọn file nào."}, 400)
+                buf = io.BytesIO()
+                used_names = {}
+                with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for it in items:
+                        src = HISTORY_DIR / it.get("file", "")
+                        if not src.is_file():
+                            continue
+                        base = it.get("baseName") or "audio"
+                        cnt = used_names.get(base, 0) + 1
+                        used_names[base] = cnt
+                        arcname = f"{base}.mp3" if cnt == 1 else f"{base}_{cnt}.mp3"
+                        zf.write(src, arcname=arcname)
+                data = buf.getvalue()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Disposition", 'attachment; filename="audio_selected.zip"')
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             except Exception as exc:
                 return self._send_json({"ok": False, "error": str(exc)}, 500)
 

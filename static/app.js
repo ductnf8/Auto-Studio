@@ -1016,8 +1016,195 @@
   const localSpeedValEl = document.getElementById("localSpeedVal");
   const localPitchEl = document.getElementById("localPitch");
   const localPitchValEl = document.getElementById("localPitchVal");
+  const chkSaveHistory = document.getElementById("chkSaveHistory");
+  const chkHistoryAll = document.getElementById("chkHistoryAll");
+  const historyListEl = document.getElementById("historyList");
+  const historyCountEl = document.getElementById("historyCount");
+  const btnHistoryDownloadSel = document.getElementById("btnHistoryDownloadSel");
+  const btnHistoryDownloadLabel = document.getElementById("btnHistoryDownloadLabel");
+  const btnHistorySaveFolder = document.getElementById("btnHistorySaveFolder");
+  const btnHistoryDeleteSel = document.getElementById("btnHistoryDeleteSel");
+
+  let historyItems = [];
+  const selectedHistoryIds = new Set();
 
   state.voiceMode = localStorage.getItem("tt_tts_voiceMode") || "adam";
+  const savedHistPref = localStorage.getItem("tt_save_history");
+  if (savedHistPref !== null) chkSaveHistory.checked = savedHistPref === "1";
+  chkSaveHistory.addEventListener("change", () => {
+    localStorage.setItem("tt_save_history", chkSaveHistory.checked ? "1" : "0");
+  });
+
+  function updateHistoryBulkBar() {
+    const count = selectedHistoryIds.size;
+    btnHistoryDownloadSel.classList.toggle("hidden", count === 0);
+    btnHistorySaveFolder.classList.toggle("hidden", count === 0);
+    btnHistoryDeleteSel.classList.toggle("hidden", count === 0);
+    btnHistoryDownloadLabel.textContent = count > 1 ? `Tải ${count} file (ZIP)` : `Tải MP3 đã chọn`;
+    chkHistoryAll.checked = historyItems.length > 0 && count === historyItems.length;
+  }
+
+  function renderHistoryList() {
+    historyCountEl.textContent = `(${historyItems.length})`;
+    if (historyItems.length === 0) {
+      historyListEl.innerHTML = `<div class="px-5 py-6 text-center text-xs text-zinc-500">Chưa có giọng đọc nào trong lịch sử.</div>`;
+      selectedHistoryIds.clear();
+      updateHistoryBulkBar();
+      return;
+    }
+    historyListEl.innerHTML = historyItems
+      .map((it) => {
+        const checked = selectedHistoryIds.has(it.id) ? "checked" : "";
+        const badge = it.voiceMode === "google" ? "Google" : "Adam";
+        return `
+        <div class="px-5 py-2.5 flex items-center gap-3 hover:bg-white/[0.02] transition-colors">
+          <input type="checkbox" class="hist-chk w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer shrink-0" data-id="${escapeHtml(it.id)}" ${checked} />
+          <button type="button" class="hist-play w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white grid place-items-center shrink-0" data-url="${escapeHtml(it.url)}" data-name="${escapeHtml(it.displayName)}" title="Nghe thử">
+            <i data-lucide="play" class="w-3 h-3 fill-current"></i>
+          </button>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-zinc-100 truncate">${escapeHtml(it.displayName)}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.07] text-zinc-400 shrink-0">${badge}</span>
+              <span class="text-[10.5px] text-zinc-500 shrink-0 tabular-nums">${escapeHtml(it.createdAt || "")}</span>
+            </div>
+            <p class="text-[11.5px] text-zinc-500 truncate mt-0.5">${escapeHtml(it.preview || "")}</p>
+          </div>
+          <a href="${escapeHtml(it.url)}" download="${escapeHtml(it.displayName)}" class="inline-flex items-center gap-1.5 py-1 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-zinc-950 text-[11px] font-semibold transition-colors shrink-0">
+            <i data-lucide="download" class="w-3 h-3"></i>
+            <span>Tải MP3</span>
+          </a>
+          <button type="button" class="hist-del p-1.5 text-zinc-500 hover:text-rose-400 shrink-0" data-id="${escapeHtml(it.id)}" title="Xóa">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>`;
+      })
+      .join("");
+
+    if (window.lucide) lucide.createIcons();
+
+    historyListEl.querySelectorAll(".hist-chk").forEach((el) => {
+      el.addEventListener("change", () => {
+        if (el.checked) selectedHistoryIds.add(el.dataset.id);
+        else selectedHistoryIds.delete(el.dataset.id);
+        updateHistoryBulkBar();
+      });
+    });
+
+    historyListEl.querySelectorAll(".hist-play").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        audioPlayer.src = `${btn.dataset.url}?t=${Date.now()}`;
+        audioDownloadLink.href = btn.dataset.url;
+        audioDownloadLink.download = btn.dataset.name;
+        audioResultBox.classList.remove("hidden");
+        audioPlayer.play().catch(() => {});
+      });
+    });
+
+    historyListEl.querySelectorAll(".hist-del").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.id;
+        selectedHistoryIds.delete(id);
+        const res = await fetch("/api/history/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: [id] }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          historyItems = data.items || [];
+          renderHistoryList();
+        }
+      });
+    });
+
+    updateHistoryBulkBar();
+  }
+
+  async function loadHistory() {
+    try {
+      const res = await fetch("/api/history");
+      const data = await res.json();
+      historyItems = data.items || [];
+      renderHistoryList();
+    } catch (_) {}
+  }
+
+  chkHistoryAll.addEventListener("change", () => {
+    selectedHistoryIds.clear();
+    if (chkHistoryAll.checked) {
+      historyItems.forEach((it) => selectedHistoryIds.add(it.id));
+    }
+    renderHistoryList();
+  });
+
+  btnHistoryDeleteSel.addEventListener("click", async () => {
+    const ids = Array.from(selectedHistoryIds);
+    if (!ids.length) return;
+    const res = await fetch("/api/history/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      selectedHistoryIds.clear();
+      historyItems = data.items || [];
+      renderHistoryList();
+      showToast(`Đã xóa ${ids.length} mục lịch sử`);
+    }
+  });
+
+  btnHistorySaveFolder.addEventListener("click", async () => {
+    const ids = Array.from(selectedHistoryIds);
+    if (!ids.length) return;
+    const res = await fetch("/api/history/save-to-folder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showToast(`Đã lưu ${data.files.length} file vào fileSave/${data.folder}`);
+    } else {
+      showToast(`Lỗi: ${data.error}`);
+    }
+  });
+
+  btnHistoryDownloadSel.addEventListener("click", async () => {
+    const ids = Array.from(selectedHistoryIds);
+    if (!ids.length) return;
+    if (ids.length === 1) {
+      const it = historyItems.find((x) => x.id === ids[0]);
+      if (it) {
+        const a = document.createElement("a");
+        a.href = it.url;
+        a.download = it.displayName;
+        a.click();
+      }
+      return;
+    }
+    try {
+      const res = await fetch("/api/history/download-zip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      if (!res.ok) {
+        showToast("Lỗi nén file tải xuống");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `audio_${ids.length}_files.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch (_) {
+      showToast("Không tải được file ZIP");
+    }
+  });
 
   // Restore persisted inputs from localStorage
   function restoreDraftInputs() {
@@ -1126,6 +1313,7 @@
           filename: document.getElementById("ttsFileName").value.trim(),
           speed: Number(localSpeedEl.value) / 100,
           pitch: Number(localPitchEl.value) / 10,
+          saveHistory: chkSaveHistory.checked,
         }),
       });
       const data = await res.json();
@@ -1137,7 +1325,12 @@
         audioDownloadLink.download = data.filename;
         audioResultBox.classList.remove("hidden");
         audioPlayer.play().catch(() => {});
-        showToast(`Đã lưu: fileSave/${data.folder}/${data.filename}`);
+        if (data.savedToHistory) {
+          await loadHistory();
+          showToast(`Đã tạo & lưu vào lịch sử: ${data.filename}`);
+        } else {
+          showToast(`Đã tạo bản nghe thử: ${data.filename}`);
+        }
       }
     } catch (_) {
       showToast("Không kết nối được server TTS");
@@ -1343,6 +1536,7 @@
   loadSavedForm();
   restoreDraftInputs();
   initPayosInputs();
+  loadHistory();
   renderCustomRules();
   renderMaskList();
   scanPolicy();

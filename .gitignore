@@ -2,6 +2,7 @@ venv/
 models/
 output/
 fileSave/
+history/
 input/
 __pycache__/
 *.pyc
