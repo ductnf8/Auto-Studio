@@ -49,6 +49,24 @@ def _load_history():
     return []
 
 
+def _renumber_video_group(items: list, date_label: str, video_group: str):
+    """Renumber all items in the same (dateLabel, videoGroup) from 1..N in display order (oldest first)."""
+    # Display order is reversed(items)
+    group_indices = [
+        i for i, it in enumerate(items)
+        if (it.get("dateLabel") or "") == date_label and (it.get("videoGroup") or "Video 1") == video_group
+    ]
+    # group_indices is newest-first; reverse to get Frame 1..N order
+    for seq, idx in enumerate(reversed(group_indices), start=1):
+        it = items[idx]
+        old_base = it.get("baseName") or "frame"
+        # Strip leading "<number>_" if present
+        tail = re.sub(r"^\d+_", "", old_base).strip() or old_base
+        new_base = f"{seq}_{tail}"
+        it["baseName"] = new_base
+        it["displayName"] = f"{new_base}.mp3"
+
+
 def _save_history(items: list):
     HISTORY_META.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -461,12 +479,11 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                     target_date = (now + timedelta(days=1)) if now.hour >= 18 else now
                     date_label = target_date.strftime("%d/%m/%Y")
                     date_key = target_date.strftime("%Y-%m-%d")
-                    video_group = (payload.get("videoGroup") or "").strip()
-                    if not video_group:
-                        video_group = prefix or "Video 1"
+                    video_group = (payload.get("videoGroup") or "").strip() or prefix or "Video 1"
+                    insert_after_id = (payload.get("insertAfterId") or "").strip()
 
                     items = _load_history()
-                    items.insert(0, {
+                    new_item = {
                         "id": item_id,
                         "file": stored_name,
                         "displayName": display_name,
@@ -478,7 +495,23 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                         "dateLabel": date_label,
                         "videoGroup": video_group,
                         "url": rel_url,
-                    })
+                    }
+
+                    if insert_after_id:
+                        pos = next((i for i, x in enumerate(items) if x.get("id") == insert_after_id), None)
+                        if pos is not None:
+                            ref_it = items[pos]
+                            new_item["dateKey"] = ref_it.get("dateKey") or date_key
+                            new_item["dateLabel"] = ref_it.get("dateLabel") or date_label
+                            new_item["videoGroup"] = ref_it.get("videoGroup") or video_group
+                            # items is newest-first; inserting at `pos` puts new_item right AFTER ref_it in display order
+                            items.insert(pos, new_item)
+                            _renumber_video_group(items, new_item["dateLabel"], new_item["videoGroup"])
+                            display_name = new_item["displayName"]
+                        else:
+                            items.insert(0, new_item)
+                    else:
+                        items.insert(0, new_item)
                     _save_history(items[:200])
 
                 return self._send_json({

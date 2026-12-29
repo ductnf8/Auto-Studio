@@ -1123,6 +1123,12 @@
             </div>
             <div class="flex items-center gap-1.5">
               ${audioControls}
+              <button type="button" class="frame-add-below p-1.5 rounded-lg text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/10" data-idx="${idx}" title="Chèn thêm Frame ngay bên dưới">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" class="frame-remove p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10" data-idx="${idx}" title="Xóa Frame này">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
               <button type="button" class="frame-gen btn-secondary py-1 px-2.5 text-[11px]" data-idx="${idx}" ${f.status === "loading" ? "disabled" : ""}>
                 <i data-lucide="play" class="w-3 h-3 fill-current"></i>
                 <span>${genLabel}</span>
@@ -1146,6 +1152,27 @@
 
     framesContainer.querySelectorAll(".frame-gen").forEach((btn) => {
       btn.addEventListener("click", () => generateSingleFrame(Number(btn.dataset.idx)));
+    });
+
+    framesContainer.querySelectorAll(".frame-add-below").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.idx);
+        framesData.splice(idx + 1, 0, { text: "", url: null, filename: null, status: "idle" });
+        syncFramesBackToText();
+        renderFramesUI();
+        const nextTa = framesContainer.querySelector(`.frame-text[data-idx="${idx + 1}"]`);
+        if (nextTa) nextTa.focus();
+      });
+    });
+
+    framesContainer.querySelectorAll(".frame-remove").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.idx);
+        if (framesData.length <= 1) return;
+        framesData.splice(idx, 1);
+        syncFramesBackToText();
+        renderFramesUI();
+      });
     });
 
     framesContainer.querySelectorAll(".frame-play").forEach((btn) => {
@@ -1308,6 +1335,89 @@
     if (e.target === confirmModal) closeConfirm(false);
   });
 
+  // Insert Frame into History Video Modal
+  const insertFrameModal = document.getElementById("insertFrameModal");
+  const insertModalTitle = document.getElementById("insertModalTitle");
+  const insertModalSub = document.getElementById("insertModalSub");
+  const insertFrameText = document.getElementById("insertFrameText");
+  const btnInsertSubmit = document.getElementById("btnInsertSubmit");
+  let insertTarget = null;
+
+  function openInsertModal(afterId, videoName, afterName) {
+    insertTarget = { afterId, videoName };
+    insertModalTitle.textContent = `Chèn giọng vào ${videoName}`;
+    insertModalSub.textContent = `Sẽ chèn ngay sau "${afterName}" và tự đánh lại số thứ tự.`;
+    insertFrameText.value = "";
+    insertFrameModal.classList.remove("hidden");
+    setTimeout(() => insertFrameText.focus(), 50);
+  }
+
+  function closeInsertModal() {
+    insertFrameModal.classList.add("hidden");
+    insertTarget = null;
+  }
+
+  document.getElementById("btnInsertCancel").addEventListener("click", closeInsertModal);
+  document.getElementById("btnInsertCancelX").addEventListener("click", closeInsertModal);
+  insertFrameModal.addEventListener("click", (e) => {
+    if (e.target === insertFrameModal) closeInsertModal();
+  });
+
+  document.querySelectorAll(".insert-emo").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const tag = chip.dataset.tag + " ";
+      insertFrameText.value = tag + insertFrameText.value.replace(/^\s*(?:\[[A-Za-z_]+\]\s*)+/, "");
+      insertFrameText.focus();
+    });
+  });
+
+  btnInsertSubmit.addEventListener("click", async () => {
+    if (!insertTarget) return;
+    const text = insertFrameText.value.trim();
+    if (!text) {
+      showToast("Nhập nội dung cần chèn trước");
+      return;
+    }
+    btnInsertSubmit.disabled = true;
+    btnInsertSubmit.textContent = "Đang tạo...";
+    try {
+      const fname = makeFrameFileName(0, text);
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          voiceMode: state.voiceMode,
+          text,
+          filename: fname,
+          videoGroup: insertTarget.videoName,
+          insertAfterId: insertTarget.afterId,
+          speed: Number(localSpeedEl.value) / 100,
+          pitch: Number(localPitchEl.value) / 10,
+          saveHistory: true,
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(`Lỗi: ${data.error}`);
+      } else {
+        closeInsertModal();
+        await loadHistory();
+        audioPlayer.src = `${data.url}?t=${Date.now()}`;
+        audioDownloadLink.href = data.url;
+        audioDownloadLink.download = data.filename;
+        audioResultBox.classList.remove("hidden");
+        audioPlayer.play().catch(() => {});
+        showToast(`Đã chèn: ${data.filename}`);
+      }
+    } catch (_) {
+      showToast("Lỗi kết nối khi chèn frame");
+    } finally {
+      btnInsertSubmit.disabled = false;
+      btnInsertSubmit.innerHTML = `<i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Tạo &amp; Chèn</span>`;
+      if (window.lucide) lucide.createIcons();
+    }
+  });
+
   const collapsedTreeKeys = new Set();
 
   function renderHistoryList() {
@@ -1363,6 +1473,9 @@
                 </div>
                 <p class="text-[11px] text-zinc-500 truncate">${escapeHtml(it.preview || "")}</p>
               </div>
+              <button type="button" class="hist-insert p-1.5 rounded-lg text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/10 shrink-0" data-id="${escapeHtml(it.id)}" data-video="${escapeHtml(videoName)}" data-name="${escapeHtml(it.displayName)}" title="Chèn thêm giọng đọc ngay sau dòng này">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              </button>
               <a href="${escapeHtml(it.url)}" download="${escapeHtml(it.displayName)}" class="inline-flex items-center gap-1 py-1 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-zinc-950 text-[11px] font-semibold transition-colors shrink-0">
                 <i data-lucide="download" class="w-3 h-3"></i>
                 <span>Tải MP3</span>
@@ -1520,6 +1633,12 @@
         audioDownloadLink.download = btn.dataset.name;
         audioResultBox.classList.remove("hidden");
         audioPlayer.play().catch(() => {});
+      });
+    });
+
+    historyListEl.querySelectorAll(".hist-insert").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openInsertModal(btn.dataset.id, btn.dataset.video, btn.dataset.name);
       });
     });
 

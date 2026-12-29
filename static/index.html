@@ -640,7 +640,38 @@
         </div>
       </div>
 
-      <!-- CONFIRM DELETE MODAL -->
+      <!-- INSERT FRAME INTO VIDEO MODAL -->
+  <div id="insertFrameModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-studio-panel border border-white/10 rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div class="space-y-0.5">
+          <h3 id="insertModalTitle" class="text-sm font-semibold text-white">Chèn thêm giọng đọc</h3>
+          <p id="insertModalSub" class="text-xs text-zinc-400">Tự động đánh lại số thứ tự các frame phía sau.</p>
+        </div>
+        <button id="btnInsertCancelX" class="p-1 text-zinc-500 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="flex flex-wrap gap-1.5" id="insertEmoBar">
+        <button type="button" class="emo-chip insert-emo" data-tag="[SHOUTING]">Hét lớn</button>
+        <button type="button" class="emo-chip insert-emo" data-tag="[Excited]">Hào hứng</button>
+        <button type="button" class="emo-chip insert-emo" data-tag="[Storytelling]">Kể chuyện</button>
+        <button type="button" class="emo-chip insert-emo" data-tag="[Curious]">Tò mò</button>
+        <button type="button" class="emo-chip insert-emo" data-tag="[Happy]">Vui vẻ</button>
+        <button type="button" class="emo-chip insert-emo" data-tag="[CONFIDENT]">Tự tin</button>
+      </div>
+      <textarea id="insertFrameText" rows="4" class="field text-sm leading-relaxed p-3 resize-none" placeholder="Nhập lời thoại muốn chèn vào giữa..."></textarea>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btnInsertCancel" class="btn-ghost px-4 py-2">Hủy</button>
+        <button id="btnInsertSubmit" class="btn-white px-5 py-2">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>Tạo &amp; Chèn</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRM DELETE MODAL -->
       <div id="confirmModal"
         class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-sm bg-studio-panel border border-white/10 rounded-2xl p-5 space-y-4 shadow-2xl">
