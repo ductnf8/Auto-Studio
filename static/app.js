@@ -1063,9 +1063,33 @@
     return `Video ${n}`;
   }
 
+  const EMOTION_VI_LABELS = {
+    SHOUTING: "Hét lớn",
+    YELLING: "Hét lớn",
+    EXCITED: "Hào hứng",
+    STORYTELLING: "Kể chuyện",
+    CURIOUS: "Tò mò",
+    SURPRISED: "Ngạc nhiên",
+    HAPPY: "Vui vẻ",
+    ENCOURAGING: "Khích lệ",
+    FRIENDLY: "Thân thiện",
+    CONFIDENT: "Tự tin",
+    PLAYFUL: "Tinh nghịch",
+    EMPHATIC: "Nhấn mạnh",
+    ENERGETIC: "Năng lượng",
+    URGENT: "Gấp gáp",
+    SERIOUS: "Nghiêm túc",
+    CALM: "Bình tĩnh",
+    WARM: "Ấm áp",
+    WHISPER: "Thì thầm",
+    SOFT: "Nhẹ nhàng",
+  };
+
   function extractEmotionTag(str) {
     const m = str.trim().match(/^\[([A-Za-z_]+)\]/);
-    return m ? m[1] : null;
+    if (!m) return null;
+    const key = m[1].toUpperCase();
+    return EMOTION_VI_LABELS[key] || m[1];
   }
 
   function syncFramesBackToText() {
@@ -1081,7 +1105,7 @@
       .map((f, idx) => {
         const tag = extractEmotionTag(f.text);
         const badge = tag
-          ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cyan-400/15 text-cyan-300 border border-cyan-400/25">[${escapeHtml(tag)}]</span>`
+          ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cyan-400/15 text-cyan-300 border border-cyan-400/25">${escapeHtml(tag)}</span>`
           : "";
         const audioControls = f.url
           ? `<button type="button" class="frame-play w-7 h-7 rounded-full bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-zinc-950 grid place-items-center transition-colors" data-idx="${idx}" title="Nghe Frame ${idx + 1}">
@@ -1336,7 +1360,6 @@
                 <div class="flex items-center gap-2">
                   <span class="text-xs font-medium text-zinc-100 truncate">${escapeHtml(it.displayName)}</span>
                   <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.07] text-zinc-400 shrink-0">${badge}</span>
-                  <span class="text-[10.5px] text-zinc-500 shrink-0 tabular-nums">${escapeHtml(it.createdAt || "")}</span>
                 </div>
                 <p class="text-[11px] text-zinc-500 truncate">${escapeHtml(it.preview || "")}</p>
               </div>
