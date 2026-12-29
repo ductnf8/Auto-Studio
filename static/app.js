@@ -1028,6 +1028,171 @@
   let historyItems = [];
   const selectedHistoryIds = new Set();
 
+  // ===== FRAME SPLITTER MODE =====
+  const btnSplitFrames = document.getElementById("btnSplitFrames");
+  const btnBackToText = document.getElementById("btnBackToText");
+  const btnGenAllFrames = document.getElementById("btnGenAllFrames");
+  const framesView = document.getElementById("framesView");
+  const framesContainer = document.getElementById("framesContainer");
+  const framesSummary = document.getElementById("framesSummary");
+  const emotionTagBar = document.getElementById("emotionTagBar");
+
+  let framesData = []; // [{ text, url, filename, status }]
+
+  function extractEmotionTag(str) {
+    const m = str.trim().match(/^\[([A-Za-z_]+)\]/);
+    return m ? m[1] : null;
+  }
+
+  function syncFramesBackToText() {
+    if (framesData.length === 0) return;
+    ttsTextEl.value = framesData.map((f) => f.text.trim()).filter(Boolean).join("\n\n");
+    localStorage.setItem("tt_tts_text", ttsTextEl.value);
+    charCountEl.textContent = `${ttsTextEl.value.length} ký tự`;
+  }
+
+  function renderFramesUI() {
+    framesSummary.textContent = `${framesData.length} Frame`;
+    framesContainer.innerHTML = framesData
+      .map((f, idx) => {
+        const tag = extractEmotionTag(f.text);
+        const badge = tag
+          ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cyan-400/15 text-cyan-300 border border-cyan-400/25">[${escapeHtml(tag)}]</span>`
+          : "";
+        const audioControls = f.url
+          ? `<button type="button" class="frame-play w-7 h-7 rounded-full bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-zinc-950 grid place-items-center transition-colors" data-idx="${idx}" title="Nghe Frame ${idx + 1}">
+               <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+             </button>
+             <a href="${escapeHtml(f.url)}" download="${escapeHtml(f.filename)}" class="text-[11px] font-semibold px-2 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-zinc-950 transition-colors">MP3</a>`
+          : "";
+        const genLabel = f.status === "loading" ? "Đang tạo..." : "Tạo";
+        return `
+        <div class="rounded-xl bg-zinc-950/90 border border-white/[0.08] p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-[10.5px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md bg-white/10 text-white">Frame ${idx + 1}</span>
+              ${badge}
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${audioControls}
+              <button type="button" class="frame-gen btn-secondary py-1 px-2.5 text-[11px]" data-idx="${idx}" ${f.status === "loading" ? "disabled" : ""}>
+                <i data-lucide="play" class="w-3 h-3 fill-current"></i>
+                <span>${genLabel}</span>
+              </button>
+            </div>
+          </div>
+          <textarea class="frame-text field text-[13px] leading-relaxed p-2.5 resize-none" rows="2" data-idx="${idx}">${escapeHtml(f.text)}</textarea>
+        </div>`;
+      })
+      .join("");
+
+    if (window.lucide) lucide.createIcons();
+
+    framesContainer.querySelectorAll(".frame-text").forEach((ta) => {
+      ta.addEventListener("input", () => {
+        const idx = Number(ta.dataset.idx);
+        framesData[idx].text = ta.value;
+        syncFramesBackToText();
+      });
+    });
+
+    framesContainer.querySelectorAll(".frame-gen").forEach((btn) => {
+      btn.addEventListener("click", () => generateSingleFrame(Number(btn.dataset.idx)));
+    });
+
+    framesContainer.querySelectorAll(".frame-play").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const f = framesData[Number(btn.dataset.idx)];
+        if (!f || !f.url) return;
+        audioPlayer.src = `${f.url}?t=${Date.now()}`;
+        audioDownloadLink.href = f.url;
+        audioDownloadLink.download = f.filename;
+        audioResultBox.classList.remove("hidden");
+        audioPlayer.play().catch(() => {});
+      });
+    });
+  }
+
+  async function generateSingleFrame(idx) {
+    const f = framesData[idx];
+    if (!f || !f.text.trim()) return;
+    f.status = "loading";
+    renderFramesUI();
+    try {
+      const base = (ttsFileNameEl.value.trim() || "frame").replace(/\.mp3$/i, "");
+      const fname = `${base}_${String(idx + 1).padStart(2, "0")}`;
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          voiceMode: state.voiceMode,
+          text: f.text.trim(),
+          filename: fname,
+          speed: Number(localSpeedEl.value) / 100,
+          pitch: Number(localPitchEl.value) / 10,
+          saveHistory: chkSaveHistory.checked,
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        f.status = "error";
+        showToast(`Frame ${idx + 1} lỗi: ${data.error}`);
+      } else {
+        f.status = "done";
+        f.url = data.url;
+        f.filename = data.filename;
+        audioPlayer.src = `${data.url}?t=${Date.now()}`;
+        audioDownloadLink.href = data.url;
+        audioDownloadLink.download = data.filename;
+        audioResultBox.classList.remove("hidden");
+        if (data.savedToHistory) await loadHistory();
+      }
+    } catch (_) {
+      f.status = "error";
+      showToast(`Lỗi kết nối khi tạo Frame ${idx + 1}`);
+    }
+    renderFramesUI();
+  }
+
+  btnSplitFrames.addEventListener("click", () => {
+    const raw = ttsTextEl.value.trim();
+    if (!raw) {
+      showToast("Nhập kịch bản trước khi tách Frame");
+      return;
+    }
+    const parts = raw
+      .split(/\n\s*\n+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (parts.length === 0) return;
+    framesData = parts.map((text) => ({ text, url: null, filename: null, status: "idle" }));
+    ttsTextEl.classList.add("hidden");
+    emotionTagBar.classList.add("hidden");
+    framesView.classList.remove("hidden");
+    renderFramesUI();
+    showToast(`Đã tách thành ${framesData.length} Frame`);
+  });
+
+  btnBackToText.addEventListener("click", () => {
+    syncFramesBackToText();
+    framesView.classList.add("hidden");
+    ttsTextEl.classList.remove("hidden");
+    emotionTagBar.classList.remove("hidden");
+  });
+
+  btnGenAllFrames.addEventListener("click", async () => {
+    if (framesData.length === 0) return;
+    btnGenAllFrames.disabled = true;
+    for (let i = 0; i < framesData.length; i++) {
+      btnGenAllFrames.textContent = `Đang tạo ${i + 1}/${framesData.length}...`;
+      await generateSingleFrame(i);
+    }
+    btnGenAllFrames.disabled = false;
+    btnGenAllFrames.innerHTML = `<i data-lucide="play" class="w-3 h-3 fill-current"></i><span>Tạo tất cả Frame</span>`;
+    if (window.lucide) lucide.createIcons();
+    showToast(`Hoàn tất tạo ${framesData.length} Frame!`);
+  });
+
   state.voiceMode = localStorage.getItem("tt_tts_voiceMode") || "adam";
   const savedHistPref = localStorage.getItem("tt_save_history");
   if (savedHistPref !== null) chkSaveHistory.checked = savedHistPref === "1";

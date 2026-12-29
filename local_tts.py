@@ -35,8 +35,14 @@ EMOTION_PROFILES = {
     "SERIOUS":   {"speed_mul": 0.93, "pitch_add": -1.2, "gain_db":  1.0, "eq": "equalizer=f=130:t=q:w=1.0:g=3.0", "pause_ms": 280},
     "CALM":      {"speed_mul": 0.92, "pitch_add": -0.4, "gain_db": -0.6, "eq": "", "pause_ms": 300},
     "WARM":      {"speed_mul": 0.94, "pitch_add": -0.5, "gain_db":  0.0, "eq": "equalizer=f=200:t=q:w=1.0:g=2.0", "pause_ms": 260},
-    "WHISPER":   {"speed_mul": 0.90, "pitch_add": -0.5, "gain_db": -4.0, "eq": "highpass=f=300", "pause_ms": 260},
-    "SOFT":      {"speed_mul": 0.92, "pitch_add": -0.3, "gain_db": -2.5, "eq": "", "pause_ms": 260},
+    "WHISPER":      {"speed_mul": 0.90, "pitch_add": -0.5, "gain_db": -4.0, "eq": "highpass=f=300", "pause_ms": 260},
+    "SOFT":         {"speed_mul": 0.92, "pitch_add": -0.3, "gain_db": -2.5, "eq": "", "pause_ms": 260},
+    "STORYTELLING": {"speed_mul": 0.97, "pitch_add": -0.3, "gain_db":  0.4, "eq": "equalizer=f=220:t=q:w=1.0:g=1.8", "pause_ms": 260},
+    "CURIOUS":      {"speed_mul": 1.02, "pitch_add":  0.6, "gain_db":  0.6, "eq": "equalizer=f=3600:t=q:w=1.4:g=1.5", "pause_ms": 220},
+    "SURPRISED":    {"speed_mul": 1.08, "pitch_add":  1.2, "gain_db":  1.8, "eq": "equalizer=f=3000:t=q:w=1.2:g=2.5", "pause_ms": 200},
+    "HAPPY":        {"speed_mul": 1.05, "pitch_add":  0.9, "gain_db":  1.0, "eq": "equalizer=f=3800:t=q:w=1.4:g=2.0", "pause_ms": 200},
+    "ENCOURAGING":  {"speed_mul": 1.00, "pitch_add":  0.2, "gain_db":  1.2, "eq": "equalizer=f=250:t=q:w=1.0:g=1.8", "pause_ms": 230},
+    "FRIENDLY":     {"speed_mul": 1.02, "pitch_add":  0.4, "gain_db":  0.5, "eq": "equalizer=f=3500:t=q:w=1.5:g=1.2", "pause_ms": 220},
 }
 
 TAG_REGEX = re.compile(r"\[([A-Za-z_]+)\]")
