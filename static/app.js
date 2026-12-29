@@ -1137,6 +1137,18 @@
     });
   }
 
+  function makeFrameFileName(idx, text) {
+    // Strip leading emotion tags like [Excited], [SHOUTING] and clean punctuation
+    const withoutTags = (text || "").replace(/^\s*(?:\[[A-Za-z_]+\]\s*)+/, "").trim();
+    const words = withoutTags
+      .split(/\s+/)
+      .map((w) => w.replace(/^[.,!?;:"'()\[\]…–—-]+|[.,!?;:"'()\[\]…–—-]+$/g, ""))
+      .filter(Boolean)
+      .slice(0, 2);
+    const shortPart = words.join(" ") || `frame_${idx + 1}`;
+    return `${idx + 1}_${shortPart}`;
+  }
+
   async function generateSingleFrame(idx) {
     const f = framesData[idx];
     if (!f || !f.text.trim()) return;
@@ -1144,7 +1156,7 @@
     f.status = "loading";
     renderFramesUI();
     try {
-      const fname = `frame_${String(idx + 1).padStart(2, "0")}`;
+      const fname = makeFrameFileName(idx, f.text);
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1272,6 +1284,8 @@
     if (e.target === confirmModal) closeConfirm(false);
   });
 
+  const collapsedTreeKeys = new Set();
+
   function renderHistoryList() {
     historyCountEl.textContent = `(${historyItems.length})`;
     if (historyItems.length === 0) {
@@ -1294,13 +1308,16 @@
 
     let html = "";
     for (const [dateLabel, videoMap] of dateMap.entries()) {
+      const dateKey = `d:${dateLabel}`;
+      const dateCollapsed = collapsedTreeKeys.has(dateKey) ? "collapsed" : "";
       const allDateIds = [];
       for (const arr of videoMap.values()) arr.forEach((x) => allDateIds.push(x.id));
       const dateAllChecked = allDateIds.length > 0 && allDateIds.every((id) => selectedHistoryIds.has(id));
 
       let videosHtml = "";
       for (const [videoName, itemsInVideo] of videoMap.entries()) {
-        // Show frames in ascending order inside a video folder (frame_01 -> frame_07)
+        const vidKey = `v:${dateLabel}|${videoName}`;
+        const vidCollapsed = collapsedTreeKeys.has(vidKey) ? "collapsed" : "";
         const ordered = [...itemsInVideo].reverse();
         const vidIds = ordered.map((x) => x.id);
         const vidAllChecked = vidIds.length > 0 && vidIds.every((id) => selectedHistoryIds.has(id));
@@ -1335,10 +1352,10 @@
           .join("");
 
         videosHtml += `
-        <details open class="rounded-xl bg-zinc-950/70 border border-white/[0.07] overflow-hidden">
-          <summary class="px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-white/[0.03] list-none">
+        <div class="tree-node ${vidCollapsed} rounded-xl bg-zinc-950/70 border border-white/[0.07] overflow-hidden" data-tree-key="${escapeHtml(vidKey)}">
+          <div class="tree-header px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-white/[0.03]">
             <div class="flex items-center gap-2.5 min-w-0">
-              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-500 shrink-0"></i>
+              <i data-lucide="chevron-down" class="tree-chevron w-3.5 h-3.5 text-zinc-400 shrink-0"></i>
               <input type="checkbox" class="grp-chk w-4 h-4 rounded accent-emerald-500 cursor-pointer shrink-0" data-ids="${escapeHtml(vidIds.join(","))}" ${vidAllChecked ? "checked" : ""} />
               <i data-lucide="folder" class="w-4 h-4 text-cyan-400 shrink-0"></i>
               <span class="text-xs font-semibold text-white truncate">${escapeHtml(videoName)}</span>
@@ -1353,28 +1370,48 @@
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
             </div>
-          </summary>
-          <div class="ml-6 pl-3 mr-2 mb-2 border-l border-white/10 space-y-0.5">${framesHtml}</div>
-        </details>`;
+          </div>
+          <div class="tree-body">
+            <div class="tree-body-inner">
+              <div class="ml-6 pl-3 mr-2 mb-2 border-l border-white/10 space-y-0.5">${framesHtml}</div>
+            </div>
+          </div>
+        </div>`;
       }
 
       html += `
-      <details open class="rounded-xl bg-studio-bg/60 border border-white/[0.07] p-2.5 space-y-2.5">
-        <summary class="px-2 py-1.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-white/[0.02] rounded-lg list-none">
+      <div class="tree-node ${dateCollapsed} rounded-xl bg-studio-bg/60 border border-white/[0.07] p-2.5" data-tree-key="${escapeHtml(dateKey)}">
+        <div class="tree-header px-2 py-1.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-white/[0.02] rounded-lg">
           <div class="flex items-center gap-2.5">
-            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-500"></i>
+            <i data-lucide="chevron-down" class="tree-chevron w-3.5 h-3.5 text-zinc-400"></i>
             <input type="checkbox" class="grp-chk w-4 h-4 rounded accent-emerald-500 cursor-pointer" data-ids="${escapeHtml(allDateIds.join(","))}" ${dateAllChecked ? "checked" : ""} />
             <i data-lucide="calendar" class="w-4 h-4 text-amber-400"></i>
             <span class="text-xs font-bold text-white">Ngày ${escapeHtml(dateLabel)}</span>
             <span class="text-[11px] text-zinc-500">(${videoMap.size} video • ${allDateIds.length} file)</span>
           </div>
-        </summary>
-        <div class="ml-5 pl-3 border-l border-white/10 space-y-2">${videosHtml}</div>
-      </details>`;
+        </div>
+        <div class="tree-body">
+          <div class="tree-body-inner">
+            <div class="ml-5 pl-3 pt-2 border-l border-white/10 space-y-2">${videosHtml}</div>
+          </div>
+        </div>
+      </div>`;
     }
 
     historyListEl.innerHTML = html;
     if (window.lucide) lucide.createIcons();
+
+    // Smooth toggle expand/collapse on header click
+    historyListEl.querySelectorAll(".tree-header").forEach((hdr) => {
+      hdr.addEventListener("click", () => {
+        const node = hdr.closest(".tree-node");
+        if (!node) return;
+        const key = node.dataset.treeKey;
+        const isCollapsed = node.classList.toggle("collapsed");
+        if (isCollapsed) collapsedTreeKeys.add(key);
+        else collapsedTreeKeys.delete(key);
+      });
+    });
 
     historyListEl.querySelectorAll(".grp-chk").forEach((chk) => {
       chk.addEventListener("click", (e) => e.stopPropagation());

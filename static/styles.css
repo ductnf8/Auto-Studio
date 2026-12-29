@@ -364,3 +364,24 @@ input[type="range"]::-webkit-slider-thumb:hover {
   border-color: rgba(255, 255, 255, 0.25);
   color: #ffffff;
 }
+
+/* Smooth animated tree collapse for History */
+.tree-chevron {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tree-node.collapsed > .tree-header .tree-chevron {
+  transform: rotate(-90deg);
+}
+.tree-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+.tree-node.collapsed > .tree-body {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.tree-body-inner {
+  overflow: hidden;
+}

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi" class="dark">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -29,10 +30,13 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="styles.css?v=3" />
 </head>
-<body class="bg-studio-bg text-zinc-100 font-sans h-screen flex flex-col overflow-hidden antialiased selection:bg-white/20">
+
+<body
+  class="bg-studio-bg text-zinc-100 font-sans h-screen flex flex-col overflow-hidden antialiased selection:bg-white/20">
 
   <!-- TOP NAVIGATION BAR -->
-  <header class="h-14 px-5 bg-studio-panel/90 backdrop-blur border-b border-white/[0.07] flex items-center justify-between shrink-0 z-30">
+  <header
+    class="h-14 px-5 bg-studio-panel/90 backdrop-blur border-b border-white/[0.07] flex items-center justify-between shrink-0 z-30">
     <!-- Brand -->
     <div class="flex items-center gap-2.5">
       <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-cyan-400 via-white to-rose-500 p-[1px]">
@@ -45,15 +49,18 @@
 
     <!-- Center Segmented Tabs -->
     <nav class="flex items-center bg-zinc-950 border border-white/[0.07] rounded-xl p-1 gap-1" id="navTabs">
-      <button class="nav-tab active flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-medium transition-all" data-tab="audio">
+      <button class="nav-tab active flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-medium transition-all"
+        data-tab="audio">
         <i data-lucide="mic" class="w-3.5 h-3.5"></i>
         <span>Giọng AI</span>
       </button>
-      <button class="nav-tab flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-medium transition-all" data-tab="qr">
+      <button class="nav-tab flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-medium transition-all"
+        data-tab="qr">
         <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
         <span>Tạo QR</span>
       </button>
-      <button class="nav-tab flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-medium transition-all" data-tab="image">
+      <button class="nav-tab flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-medium transition-all"
+        data-tab="image">
         <i data-lucide="image" class="w-3.5 h-3.5"></i>
         <span>Ảnh</span>
       </button>
@@ -95,12 +102,16 @@
       <section class="space-y-2">
         <div class="flex items-center justify-between">
           <span class="label-xs">Ảnh gốc</span>
-          <button id="btnLoadInputDir" class="text-[11px] font-medium text-zinc-400 hover:text-white flex items-center gap-1 transition-colors" data-tip="Mở ảnh có sẵn trong D:\AUTO\input">
+          <button id="btnLoadInputDir"
+            class="text-[11px] font-medium text-zinc-400 hover:text-white flex items-center gap-1 transition-colors"
+            data-tip="Mở ảnh có sẵn trong D:\AUTO\input">
             <i data-lucide="folder-open" class="w-3 h-3"></i>
             <span>Input</span>
           </button>
         </div>
-        <label class="dropzone group flex flex-col items-center justify-center gap-1.5 h-20 rounded-xl border border-dashed border-white/15 bg-studio-card/60 hover:bg-studio-hover hover:border-white/30 cursor-pointer transition-all" id="dropzone">
+        <label
+          class="dropzone group flex flex-col items-center justify-center gap-1.5 h-20 rounded-xl border border-dashed border-white/15 bg-studio-card/60 hover:bg-studio-hover hover:border-white/30 cursor-pointer transition-all"
+          id="dropzone">
           <input type="file" id="imageInput" accept="image/*" hidden />
           <i data-lucide="upload-cloud" class="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors"></i>
           <span class="text-xs text-zinc-400 group-hover:text-zinc-200">Chọn hoặc kéo thả ảnh</span>
@@ -115,7 +126,8 @@
         <div class="space-y-2">
           <div class="flex items-center justify-between">
             <span class="label-xs">Chế độ</span>
-            <span class="info-btn" data-tip="Ảnh gốc: chỉnh trực tiếp trên ảnh bạn tải lên (không thêm khung) • Bill CK: khung thẻ cho bill • Khách: khung nền TikTok">
+            <span class="info-btn"
+              data-tip="Ảnh gốc: chỉnh trực tiếp trên ảnh bạn tải lên (không thêm khung) • Bill CK: khung thẻ cho bill • Khách: khung nền TikTok">
               <i data-lucide="info" class="w-3 h-3"></i>
             </span>
           </div>
@@ -155,7 +167,8 @@
       <section class="space-y-2.5">
         <div class="flex items-center justify-between">
           <span class="label-xs">Che Bill</span>
-          <span class="info-btn" data-tip="Che STK, tên khách, mã giao dịch để tránh lộ thông tin cá nhân trên TikTok. Kéo trực tiếp ô màu vàng trên ảnh.">
+          <span class="info-btn"
+            data-tip="Che STK, tên khách, mã giao dịch để tránh lộ thông tin cá nhân trên TikTok. Kéo trực tiếp ô màu vàng trên ảnh.">
             <i data-lucide="info" class="w-3 h-3"></i>
           </span>
         </div>
@@ -164,7 +177,8 @@
             <i data-lucide="plus" class="w-3.5 h-3.5"></i>
             <span>Ô che</span>
           </button>
-          <button id="btnQuickBillMasks" class="btn-ghost justify-center py-1.5" data-tip="Tự đặt nhanh 3 ô che: Tên, STK, Mã GD">
+          <button id="btnQuickBillMasks" class="btn-ghost justify-center py-1.5"
+            data-tip="Tự đặt nhanh 3 ô che: Tên, STK, Mã GD">
             <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i>
             <span>3 ô Bill</span>
           </button>
@@ -224,11 +238,14 @@
     <!-- CENTER CANVAS STAGE -->
     <section class="relative flex items-center justify-center canvas-stage min-w-0 min-h-0">
       <div class="w-full h-full p-7 pb-16 flex items-center justify-center">
-        <canvas id="previewCanvas" class="max-w-full max-h-full rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.75)] ring-1 ring-white/10"></canvas>
+        <canvas id="previewCanvas"
+          class="max-w-full max-h-full rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.75)] ring-1 ring-white/10"></canvas>
       </div>
-      <div class="absolute bottom-4 left-1/2 -translate-x-1/2 bg-studio-panel/90 backdrop-blur-md border border-white/10 rounded-full px-3.5 py-1.5 flex items-center gap-3 text-[11px] text-zinc-400 shadow-lg">
+      <div
+        class="absolute bottom-4 left-1/2 -translate-x-1/2 bg-studio-panel/90 backdrop-blur-md border border-white/10 rounded-full px-3.5 py-1.5 flex items-center gap-3 text-[11px] text-zinc-400 shadow-lg">
         <span id="stageInfo" class="tabular-nums">1080 × 1920</span>
-        <button id="btnClearMasks" class="hidden text-amber-400 hover:text-amber-300 font-medium flex items-center gap-1">
+        <button id="btnClearMasks"
+          class="hidden text-amber-400 hover:text-amber-300 font-medium flex items-center gap-1">
           <i data-lucide="trash-2" class="w-3 h-3"></i>
           <span>Xóa ô che</span>
         </button>
@@ -242,8 +259,10 @@
       <section class="space-y-2.5">
         <span class="label-xs">Văn bản</span>
         <input type="text" id="badgeText" class="field" value="" placeholder="Nhãn nhỏ (để trống nếu không dùng)..." />
-        <textarea id="titleText" rows="3" class="field" placeholder="Tiêu đề chính (để trống nếu không dùng)..."></textarea>
-        <textarea id="subText" rows="2" class="field" placeholder="Ghi chú dưới (để trống nếu không dùng)..."></textarea>
+        <textarea id="titleText" rows="3" class="field"
+          placeholder="Tiêu đề chính (để trống nếu không dùng)..."></textarea>
+        <textarea id="subText" rows="2" class="field"
+          placeholder="Ghi chú dưới (để trống nếu không dùng)..."></textarea>
         <div class="slider-row pt-1">
           <span class="text-xs text-zinc-400">Cỡ chữ</span>
           <input type="range" id="fontSizeRange" min="32" max="84" value="54" />
@@ -259,7 +278,8 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-1.5">
             <span class="label-xs">TikTok Guard</span>
-            <span class="info-btn tip-right" data-tip="Tự quét từ vi phạm chính sách TikTok (STK, chuyển khoản, Zalo, SĐT, 100%, tốt nhất...) và gợi ý sửa an toàn.">
+            <span class="info-btn tip-right"
+              data-tip="Tự quét từ vi phạm chính sách TikTok (STK, chuyển khoản, Zalo, SĐT, 100%, tốt nhất...) và gợi ý sửa an toàn.">
               <i data-lucide="info" class="w-3 h-3"></i>
             </span>
           </div>
@@ -268,7 +288,8 @@
 
         <div id="policyIssues" class="flex flex-wrap gap-1.5"></div>
 
-        <button id="btnAutoFix" class="hidden w-full py-2 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-zinc-950 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+        <button id="btnAutoFix"
+          class="hidden w-full py-2 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-zinc-950 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
           <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
           <span>Sửa nhanh an toàn</span>
         </button>
@@ -289,332 +310,367 @@
     </aside>
   </main>
 
-  <!-- TAB 2: ADAM AI VOICE STUDIO (Balanced Margins & Wider Right Controls) -->
-  <main class="flex flex-1 flex-col items-center px-6 py-5 gap-4 overflow-y-auto canvas-stage" id="tabAudio">
-    <div class="w-full max-w-[1200px] min-h-[430px] max-h-[540px] shrink-0 bg-studio-panel border border-white/[0.08] rounded-2xl grid grid-cols-[1fr_400px] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+      <!-- TAB 2: ADAM AI VOICE STUDIO (Full width with comfortable side margin) -->
+      <main class="flex flex-1 flex-col px-20 py-5 gap-4 overflow-y-auto canvas-stage" id="tabAudio">
+        <div
+          class="w-full min-h-[430px] max-h-[540px] shrink-0 bg-studio-panel border border-white/[0.08] rounded-2xl grid grid-cols-[1fr_400px] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
 
-      <!-- Left: Script & Frames -->
-      <div class="p-5 flex flex-col gap-3 border-r border-white/[0.07] min-h-0">
-        <div class="flex items-center justify-between gap-2">
+          <!-- Left: Script & Frames -->
+          <div class="p-5 flex flex-col gap-3 border-r border-white/[0.07] min-h-0">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-base font-semibold text-white">Kịch bản giọng đọc</span>
+                <span class="info-btn"
+                  data-tip="Xuống 2 dòng (dòng trống) để phân cách các Frame, rồi bấm 'Tách Frame' ở cột bên phải.">
+                  <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                </span>
+              </div>
+              <span id="charCount" class="text-xs text-zinc-400 tabular-nums">0 ký tự</span>
+            </div>
+
+            <!-- Quick Emotion Tag Chips -->
+            <div class="flex flex-wrap items-center gap-1.5" id="emotionTagBar">
+              <button type="button" class="emo-chip" data-tag="[SHOUTING]">[SHOUTING]</button>
+              <button type="button" class="emo-chip" data-tag="[Excited]">[Excited]</button>
+              <button type="button" class="emo-chip" data-tag="[Storytelling]">[Storytelling]</button>
+              <button type="button" class="emo-chip" data-tag="[Curious]">[Curious]</button>
+              <button type="button" class="emo-chip" data-tag="[Surprised]">[Surprised]</button>
+              <button type="button" class="emo-chip" data-tag="[Happy]">[Happy]</button>
+              <button type="button" class="emo-chip" data-tag="[Encouraging]">[Encouraging]</button>
+              <button type="button" class="emo-chip" data-tag="[Friendly]">[Friendly]</button>
+              <button type="button" class="emo-chip" data-tag="[CONFIDENT]">[CONFIDENT]</button>
+            </div>
+
+            <textarea id="ttsText" class="field flex-1 min-h-[240px] text-[15px] leading-relaxed p-4 resize-none"
+              placeholder="Nhập nội dung cần chuyển thành giọng nói (xuống 2 dòng để tách Frame)..."></textarea>
+
+            <!-- FRAME TIMELINE VIEW (shown when user clicks Tách Frame) -->
+            <div id="framesView" class="hidden flex-1 min-h-[240px] flex flex-col gap-2.5 overflow-hidden">
+              <div class="flex items-center justify-between gap-2 px-1">
+                <span id="framesSummary" class="text-xs font-semibold text-cyan-400">0 Frame</span>
+                <button type="button" id="btnGenAllFrames"
+                  class="inline-flex items-center gap-1.5 py-1.5 px-3.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-zinc-950 text-xs font-bold transition-colors">
+                  <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+                  <span>Tạo tất cả Frame</span>
+                </button>
+              </div>
+              <div id="framesContainer" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+            </div>
+
+            <div class="flex items-center gap-2.5 pt-0.5">
+              <span class="text-xs text-zinc-400">Tên video / file:</span>
+              <input type="text" id="ttsFileName" class="field max-w-[240px]" value=""
+                placeholder="Để trống = tự đặt Video 1" />
+            </div>
+
+            <div id="audioResultBox"
+              class="hidden flex items-center gap-3 p-3 rounded-xl bg-zinc-950 border border-white/[0.08]">
+              <audio id="audioPlayer" controls class="flex-1 h-9"></audio>
+              <a id="audioDownloadLink"
+                class="inline-flex items-center gap-2 py-2 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold transition-colors shadow-lg shadow-emerald-500/20"
+                download>
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Tải MP3</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Right: Voice Settings -->
+          <aside class="p-5 flex flex-col gap-4 bg-studio-bg/40">
+            <div class="space-y-2">
+              <span class="label-xs">Giọng đọc</span>
+              <div class="seg-group grid-cols-2" id="voiceModeSeg">
+                <button class="seg-btn active py-2" data-voice-mode="adam">Giọng Adam</button>
+                <button class="seg-btn py-2" data-voice-mode="google">Chị Google</button>
+              </div>
+            </div>
+
+            <!-- Prominent Split Frames button on right panel -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="label-xs">Chế độ kịch bản</span>
+                <span class="info-btn tip-right"
+                  data-tip="Tự động chia kịch bản theo dòng trống thành từng Frame riêng để tạo giọng từng cảnh và gom vào 1 folder Video trong Lịch sử.">
+                  <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                </span>
+              </div>
+              <button type="button" id="btnSplitFrames"
+                class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-300 text-xs font-semibold transition-colors">
+                <i data-lucide="layout-list" class="w-4 h-4"></i>
+                <span>Tách Frame tự động</span>
+              </button>
+              <button type="button" id="btnBackToText" class="hidden w-full btn-secondary justify-center py-2">
+                <i data-lucide="align-left" class="w-4 h-4"></i>
+                <span>Quay lại văn bản</span>
+              </button>
+            </div>
+
+            <!-- Speed control with prominent - / + -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="label-xs">Tốc độ đọc</span>
+                <span id="localSpeedVal" class="text-xs font-semibold text-white tabular-nums">1.00x</span>
+              </div>
+              <div class="stepper-row">
+                <button type="button" class="step-btn" data-step-target="localSpeed" data-step="-5">−</button>
+                <input type="range" id="localSpeed" min="70" max="130" step="5" value="100" />
+                <button type="button" class="step-btn" data-step-target="localSpeed" data-step="5">+</button>
+              </div>
+            </div>
+
+            <!-- Pitch control with prominent - / + -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                  <span class="label-xs">Độ trầm / bổng</span>
+                  <span class="info-btn tip-right"
+                    data-tip="Giảm về số âm (-1, -2...) để giọng trầm ấm hơn. Tăng lên số dương (+1, +2...) để giọng cao hơn.">
+                    <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                  </span>
+                </div>
+                <span id="localPitchVal" class="text-xs font-semibold text-white tabular-nums">0.0</span>
+              </div>
+              <div class="stepper-row">
+                <button type="button" class="step-btn" data-step-target="localPitch" data-step="-5">−</button>
+                <input type="range" id="localPitch" min="-40" max="40" step="5" value="0" />
+                <button type="button" class="step-btn" data-step-target="localPitch" data-step="5">+</button>
+              </div>
+            </div>
+
+            <!-- Save History Checkbox + Generate Button -->
+            <div class="mt-auto pt-2 space-y-3">
+              <label
+                class="flex items-center gap-2.5 cursor-pointer select-none text-xs text-zinc-300 hover:text-white">
+                <input type="checkbox" id="chkSaveHistory" checked
+                  class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+                <span>Lưu vào lịch sử</span>
+                <span class="info-btn tip-right ml-auto"
+                  data-tip="Khi tích chọn, giọng tạo ra sẽ lưu vào cây Lịch sử bên dưới (theo Ngày → Video → Frame).">
+                  <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                </span>
+              </label>
+              <button id="btnGenAudio" class="btn-white w-full justify-center py-2.5 text-[13px]">
+                <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+                <span>Tạo giọng nói</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+
+        <!-- MULTI-LEVEL HISTORY TREE PANEL (Date -> Video Folder -> Frames) -->
+          <section
+            class="w-full bg-studio-panel border border-white/[0.08] rounded-2xl overflow-hidden shadow-xl shrink-0"
+            id="historyPanel">
+            <div class="px-5 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <label class="flex items-center gap-2 cursor-pointer select-none text-xs text-zinc-300">
+                  <input type="checkbox" id="chkHistoryAll"
+                    class="w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer" />
+                  <span class="font-semibold text-white">Lịch sử</span>
+                  <span id="historyCount" class="text-zinc-500 tabular-nums">(0)</span>
+                </label>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btnHistoryDeleteSel" class="btn-ghost hidden text-rose-400 hover:text-rose-300">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  <span>Xóa</span>
+                </button>
+                <button id="btnHistorySaveFolder" class="btn-secondary hidden"
+                  data-tip="Lưu các file đã chọn vào D:\AUTO\fileSave theo ngày">
+                  <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
+                  <span>Lưu vào fileSave</span>
+                </button>
+                <button id="btnHistoryDownloadSel"
+                  class="hidden inline-flex items-center gap-1.5 py-1.5 px-3.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold transition-colors">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span id="btnHistoryDownloadLabel">Tải đã chọn</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="historyList" class="p-3 space-y-2 max-h-[340px] overflow-y-auto">
+              <div class="py-5 text-center text-xs text-zinc-500">Chưa có giọng đọc nào trong lịch sử.</div>
+            </div>
+          </section>
+      </main>
+
+      <!-- TAB 3: PAYOS QR & VA GENERATOR -->
+      <main class="hidden flex-1 items-center justify-center p-5 overflow-y-auto canvas-stage" id="tabQr">
+        <div
+          class="w-full max-w-5xl bg-studio-panel border border-white/[0.08] rounded-2xl grid grid-cols-[380px_1fr] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+
+          <!-- Left: PayOS Form -->
+          <aside class="p-6 flex flex-col gap-4 border-r border-white/[0.07]">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-base font-semibold text-white">Tạo QR PayOS &amp; VA</span>
+                <span class="info-btn"
+                  data-tip="Sinh mã VietQR tự động kèm Số tài khoản ảo (VA) qua PayOS và kiểm tra trạng thái thanh toán trực tiếp.">
+                  <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                </span>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <span class="label-xs">Số tiền (VNĐ)</span>
+              <input type="number" id="qrAmount" class="field text-base font-semibold" value="50000" min="2000"
+                step="1000" placeholder="50000" />
+              <div class="flex flex-wrap gap-1.5 pt-0.5">
+                <button type="button" class="emo-chip qr-amt" data-amt="50000">50k</button>
+                <button type="button" class="emo-chip qr-amt" data-amt="100000">100k</button>
+                <button type="button" class="emo-chip qr-amt" data-amt="200000">200k</button>
+                <button type="button" class="emo-chip qr-amt" data-amt="500000">500k</button>
+                <button type="button" class="emo-chip qr-amt" data-amt="1000000">1tr</button>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="label-xs">Nội dung chuyển khoản</span>
+                <span class="text-[11px] text-zinc-500">Tối đa 25 ký tự</span>
+              </div>
+              <input type="text" id="qrDesc" class="field" maxlength="25" value="Thanh toan don hang"
+                placeholder="VD: Thanh toan don 01" />
+            </div>
+
+            <details id="payosKeyDetails" class="rounded-xl bg-zinc-950/80 border border-white/[0.07] p-3">
+              <summary
+                class="cursor-pointer select-none text-xs font-medium text-zinc-300 flex items-center justify-between list-none">
+                <span class="flex items-center gap-1.5">
+                  <i data-lucide="key-round" class="w-3.5 h-3.5 text-zinc-400"></i>
+                  <span>Cấu hình PayOS Key</span>
+                </span>
+                <span id="payosKeyState" class="text-[11px] text-amber-400">Chưa nhập</span>
+              </summary>
+              <div class="mt-3 space-y-2">
+                <input type="text" id="payosClientId" class="field" placeholder="Client ID" />
+                <input type="password" id="payosApiKey" class="field" placeholder="API Key" />
+                <input type="password" id="payosChecksumKey" class="field" placeholder="Checksum Key" />
+              </div>
+            </details>
+
+            <div class="mt-auto pt-3">
+              <button id="btnCreateQr" class="btn-white w-full justify-center py-2.5 text-[13px]">
+                <i data-lucide="qr-code" class="w-4 h-4"></i>
+                <span>Tạo mã QR &amp; VA</span>
+              </button>
+            </div>
+          </aside>
+
+          <!-- Right: QR Preview & VA Details -->
+          <div class="p-6 flex flex-col items-center justify-center gap-4 bg-studio-bg/40 min-h-[460px]">
+            <div id="qrEmptyState" class="text-center space-y-2 text-zinc-500">
+              <i data-lucide="qr-code" class="w-12 h-12 mx-auto opacity-30"></i>
+              <p class="text-xs">Nhập số tiền và bấm <strong class="text-zinc-300">Tạo mã QR &amp; VA</strong></p>
+            </div>
+
+            <div id="qrResultPanel" class="hidden w-full max-w-md flex flex-col items-center gap-4">
+              <div class="w-full flex items-center justify-between">
+                <span class="text-xs text-zinc-400">Mã đơn: <strong id="qrOrderCode"
+                    class="text-zinc-200 tabular-nums">—</strong></span>
+                <span id="qrStatusPill" class="dot-pill warn">Đang chờ thanh toán</span>
+              </div>
+
+              <div class="bg-white rounded-2xl p-3.5 shadow-2xl">
+                <img id="qrImage" alt="VietQR" class="w-[260px] h-[260px] object-contain rounded-lg" />
+              </div>
+
+              <div class="w-full rounded-xl bg-zinc-950 border border-white/[0.08] p-3.5 space-y-2 text-xs">
+                <div class="flex justify-between gap-2">
+                  <span class="text-zinc-500">Ngân hàng</span>
+                  <span id="qrBankName" class="text-zinc-200 font-medium text-right">—</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                  <span class="text-zinc-500">Số TK (VA)</span>
+                  <span id="qrAccountNum" class="text-cyan-400 font-bold tracking-wide tabular-nums">—</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                  <span class="text-zinc-500">Chủ tài khoản</span>
+                  <span id="qrAccountName" class="text-zinc-200 font-medium text-right">—</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                  <span class="text-zinc-500">Số tiền</span>
+                  <span id="qrAmountDisplay" class="text-emerald-400 font-bold tabular-nums">—</span>
+                </div>
+              </div>
+
+              <div class="w-full grid grid-cols-3 gap-2">
+                <button id="btnCopyVa" class="btn-secondary justify-center py-2">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>Copy VA</span>
+                </button>
+                <button id="btnCheckQrStatus" class="btn-secondary justify-center py-2">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                  <span>Kiểm tra</span>
+                </button>
+                <button id="btnDownloadQr"
+                  class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold transition-colors">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>Tải QR</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- FULLSCREEN IMAGE PREVIEW MODAL -->
+      <div id="previewModal"
+        class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-6 gap-4">
+        <div class="w-full max-w-5xl flex items-center justify-between">
+          <span id="previewModalInfo" class="text-xs text-zinc-400 tabular-nums">Xem trước ảnh xuất</span>
           <div class="flex items-center gap-2">
-            <span class="text-base font-semibold text-white">Kịch bản giọng đọc</span>
-            <span class="info-btn" data-tip="Xuống 2 dòng (dòng trống) để phân cách các Frame, rồi bấm 'Tách Frame' ở cột bên phải.">
-              <i data-lucide="info" class="w-3.5 h-3.5"></i>
-            </span>
-          </div>
-          <span id="charCount" class="text-xs text-zinc-400 tabular-nums">0 ký tự</span>
-        </div>
-
-        <!-- Quick Emotion Tag Chips -->
-        <div class="flex flex-wrap items-center gap-1.5" id="emotionTagBar">
-          <button type="button" class="emo-chip" data-tag="[SHOUTING]">[SHOUTING]</button>
-          <button type="button" class="emo-chip" data-tag="[Excited]">[Excited]</button>
-          <button type="button" class="emo-chip" data-tag="[Storytelling]">[Storytelling]</button>
-          <button type="button" class="emo-chip" data-tag="[Curious]">[Curious]</button>
-          <button type="button" class="emo-chip" data-tag="[Surprised]">[Surprised]</button>
-          <button type="button" class="emo-chip" data-tag="[Happy]">[Happy]</button>
-          <button type="button" class="emo-chip" data-tag="[Encouraging]">[Encouraging]</button>
-          <button type="button" class="emo-chip" data-tag="[Friendly]">[Friendly]</button>
-          <button type="button" class="emo-chip" data-tag="[CONFIDENT]">[CONFIDENT]</button>
-        </div>
-
-        <textarea id="ttsText" class="field flex-1 min-h-[240px] text-[15px] leading-relaxed p-4 resize-none" placeholder="Nhập nội dung cần chuyển thành giọng nói (xuống 2 dòng để tách Frame)..."></textarea>
-
-        <!-- FRAME TIMELINE VIEW (shown when user clicks Tách Frame) -->
-        <div id="framesView" class="hidden flex-1 min-h-[240px] flex flex-col gap-2.5 overflow-hidden">
-          <div class="flex items-center justify-between gap-2 px-1">
-            <span id="framesSummary" class="text-xs font-semibold text-cyan-400">0 Frame</span>
-            <button type="button" id="btnGenAllFrames" class="inline-flex items-center gap-1.5 py-1.5 px-3.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-zinc-950 text-xs font-bold transition-colors">
-              <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
-              <span>Tạo tất cả Frame</span>
+            <button id="btnModalSave" class="btn-secondary">
+              <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+              <span>Lưu máy</span>
             </button>
-          </div>
-          <div id="framesContainer" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
-        </div>
-
-        <div class="flex items-center gap-2.5 pt-0.5">
-          <span class="text-xs text-zinc-400">Tên video / file:</span>
-          <input type="text" id="ttsFileName" class="field max-w-[240px]" value="" placeholder="Để trống = tự đặt Video 1" />
-        </div>
-
-        <div id="audioResultBox" class="hidden flex items-center gap-3 p-3 rounded-xl bg-zinc-950 border border-white/[0.08]">
-          <audio id="audioPlayer" controls class="flex-1 h-9"></audio>
-          <a id="audioDownloadLink" class="inline-flex items-center gap-2 py-2 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold transition-colors shadow-lg shadow-emerald-500/20" download>
-            <i data-lucide="download" class="w-4 h-4"></i>
-            <span>Tải MP3</span>
-          </a>
-        </div>
-      </div>
-
-      <!-- Right: Voice Settings -->
-      <aside class="p-5 flex flex-col gap-4 bg-studio-bg/40">
-        <div class="space-y-2">
-          <span class="label-xs">Giọng đọc</span>
-          <div class="seg-group grid-cols-2" id="voiceModeSeg">
-            <button class="seg-btn active py-2" data-voice-mode="adam">Giọng Adam</button>
-            <button class="seg-btn py-2" data-voice-mode="google">Chị Google</button>
-          </div>
-        </div>
-
-        <!-- Prominent Split Frames button on right panel -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="label-xs">Chế độ kịch bản</span>
-            <span class="info-btn tip-right" data-tip="Tự động chia kịch bản theo dòng trống thành từng Frame riêng để tạo giọng từng cảnh và gom vào 1 folder Video trong Lịch sử.">
-              <i data-lucide="info" class="w-3.5 h-3.5"></i>
-            </span>
-          </div>
-          <button type="button" id="btnSplitFrames" class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-300 text-xs font-semibold transition-colors">
-            <i data-lucide="layout-list" class="w-4 h-4"></i>
-            <span>Tách Frame tự động</span>
-          </button>
-          <button type="button" id="btnBackToText" class="hidden w-full btn-secondary justify-center py-2">
-            <i data-lucide="align-left" class="w-4 h-4"></i>
-            <span>Quay lại văn bản</span>
-          </button>
-        </div>
-
-        <!-- Speed control with prominent - / + -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="label-xs">Tốc độ đọc</span>
-            <span id="localSpeedVal" class="text-xs font-semibold text-white tabular-nums">1.00x</span>
-          </div>
-          <div class="stepper-row">
-            <button type="button" class="step-btn" data-step-target="localSpeed" data-step="-5">−</button>
-            <input type="range" id="localSpeed" min="70" max="130" step="5" value="100" />
-            <button type="button" class="step-btn" data-step-target="localSpeed" data-step="5">+</button>
-          </div>
-        </div>
-
-        <!-- Pitch control with prominent - / + -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1.5">
-              <span class="label-xs">Độ trầm / bổng</span>
-              <span class="info-btn tip-right" data-tip="Giảm về số âm (-1, -2...) để giọng trầm ấm hơn. Tăng lên số dương (+1, +2...) để giọng cao hơn.">
-                <i data-lucide="info" class="w-3.5 h-3.5"></i>
-              </span>
-            </div>
-            <span id="localPitchVal" class="text-xs font-semibold text-white tabular-nums">0.0</span>
-          </div>
-          <div class="stepper-row">
-            <button type="button" class="step-btn" data-step-target="localPitch" data-step="-5">−</button>
-            <input type="range" id="localPitch" min="-40" max="40" step="5" value="0" />
-            <button type="button" class="step-btn" data-step-target="localPitch" data-step="5">+</button>
-          </div>
-        </div>
-
-        <!-- Save History Checkbox + Generate Button -->
-        <div class="mt-auto pt-2 space-y-3">
-          <label class="flex items-center gap-2.5 cursor-pointer select-none text-xs text-zinc-300 hover:text-white">
-            <input type="checkbox" id="chkSaveHistory" checked class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
-            <span>Lưu vào lịch sử</span>
-            <span class="info-btn tip-right ml-auto" data-tip="Khi tích chọn, giọng tạo ra sẽ lưu vào cây Lịch sử bên dưới (theo Ngày → Video → Frame).">
-              <i data-lucide="info" class="w-3.5 h-3.5"></i>
-            </span>
-          </label>
-          <button id="btnGenAudio" class="btn-white w-full justify-center py-2.5 text-[13px]">
-            <i data-lucide="play" class="w-4 h-4 fill-current"></i>
-            <span>Tạo giọng nói</span>
-          </button>
-        </div>
-      </aside>
-    </div>
-
-    <!-- MULTI-LEVEL HISTORY TREE PANEL (Date -> Video Folder -> Frames) -->
-    <section class="w-full max-w-[1200px] bg-studio-panel border border-white/[0.08] rounded-2xl overflow-hidden shadow-xl shrink-0" id="historyPanel">
-      <div class="px-5 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <label class="flex items-center gap-2 cursor-pointer select-none text-xs text-zinc-300">
-            <input type="checkbox" id="chkHistoryAll" class="w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer" />
-            <span class="font-semibold text-white">Lịch sử</span>
-            <span id="historyCount" class="text-zinc-500 tabular-nums">(0)</span>
-          </label>
-        </div>
-        <div class="flex items-center gap-2">
-          <button id="btnHistoryDeleteSel" class="btn-ghost hidden text-rose-400 hover:text-rose-300">
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-            <span>Xóa</span>
-          </button>
-          <button id="btnHistorySaveFolder" class="btn-secondary hidden" data-tip="Lưu các file đã chọn vào D:\AUTO\fileSave theo ngày">
-            <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
-            <span>Lưu vào fileSave</span>
-          </button>
-          <button id="btnHistoryDownloadSel" class="hidden inline-flex items-center gap-1.5 py-1.5 px-3.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold transition-colors">
-            <i data-lucide="download" class="w-3.5 h-3.5"></i>
-            <span id="btnHistoryDownloadLabel">Tải đã chọn</span>
-          </button>
-        </div>
-      </div>
-
-      <div id="historyList" class="p-3 space-y-2 max-h-[340px] overflow-y-auto">
-        <div class="py-5 text-center text-xs text-zinc-500">Chưa có giọng đọc nào trong lịch sử.</div>
-      </div>
-    </section>
-  </main>
-
-  <!-- TAB 3: PAYOS QR & VA GENERATOR -->
-  <main class="hidden flex-1 items-center justify-center p-5 overflow-y-auto canvas-stage" id="tabQr">
-    <div class="w-full max-w-5xl bg-studio-panel border border-white/[0.08] rounded-2xl grid grid-cols-[380px_1fr] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
-
-      <!-- Left: PayOS Form -->
-      <aside class="p-6 flex flex-col gap-4 border-r border-white/[0.07]">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="text-base font-semibold text-white">Tạo QR PayOS &amp; VA</span>
-            <span class="info-btn" data-tip="Sinh mã VietQR tự động kèm Số tài khoản ảo (VA) qua PayOS và kiểm tra trạng thái thanh toán trực tiếp.">
-              <i data-lucide="info" class="w-3.5 h-3.5"></i>
-            </span>
-          </div>
-        </div>
-
-        <div class="space-y-2">
-          <span class="label-xs">Số tiền (VNĐ)</span>
-          <input type="number" id="qrAmount" class="field text-base font-semibold" value="50000" min="2000" step="1000" placeholder="50000" />
-          <div class="flex flex-wrap gap-1.5 pt-0.5">
-            <button type="button" class="emo-chip qr-amt" data-amt="50000">50k</button>
-            <button type="button" class="emo-chip qr-amt" data-amt="100000">100k</button>
-            <button type="button" class="emo-chip qr-amt" data-amt="200000">200k</button>
-            <button type="button" class="emo-chip qr-amt" data-amt="500000">500k</button>
-            <button type="button" class="emo-chip qr-amt" data-amt="1000000">1tr</button>
-          </div>
-        </div>
-
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="label-xs">Nội dung chuyển khoản</span>
-            <span class="text-[11px] text-zinc-500">Tối đa 25 ký tự</span>
-          </div>
-          <input type="text" id="qrDesc" class="field" maxlength="25" value="Thanh toan don hang" placeholder="VD: Thanh toan don 01" />
-        </div>
-
-        <details id="payosKeyDetails" class="rounded-xl bg-zinc-950/80 border border-white/[0.07] p-3">
-          <summary class="cursor-pointer select-none text-xs font-medium text-zinc-300 flex items-center justify-between list-none">
-            <span class="flex items-center gap-1.5">
-              <i data-lucide="key-round" class="w-3.5 h-3.5 text-zinc-400"></i>
-              <span>Cấu hình PayOS Key</span>
-            </span>
-            <span id="payosKeyState" class="text-[11px] text-amber-400">Chưa nhập</span>
-          </summary>
-          <div class="mt-3 space-y-2">
-            <input type="text" id="payosClientId" class="field" placeholder="Client ID" />
-            <input type="password" id="payosApiKey" class="field" placeholder="API Key" />
-            <input type="password" id="payosChecksumKey" class="field" placeholder="Checksum Key" />
-          </div>
-        </details>
-
-        <div class="mt-auto pt-3">
-          <button id="btnCreateQr" class="btn-white w-full justify-center py-2.5 text-[13px]">
-            <i data-lucide="qr-code" class="w-4 h-4"></i>
-            <span>Tạo mã QR &amp; VA</span>
-          </button>
-        </div>
-      </aside>
-
-      <!-- Right: QR Preview & VA Details -->
-      <div class="p-6 flex flex-col items-center justify-center gap-4 bg-studio-bg/40 min-h-[460px]">
-        <div id="qrEmptyState" class="text-center space-y-2 text-zinc-500">
-          <i data-lucide="qr-code" class="w-12 h-12 mx-auto opacity-30"></i>
-          <p class="text-xs">Nhập số tiền và bấm <strong class="text-zinc-300">Tạo mã QR &amp; VA</strong></p>
-        </div>
-
-        <div id="qrResultPanel" class="hidden w-full max-w-md flex flex-col items-center gap-4">
-          <div class="w-full flex items-center justify-between">
-            <span class="text-xs text-zinc-400">Mã đơn: <strong id="qrOrderCode" class="text-zinc-200 tabular-nums">—</strong></span>
-            <span id="qrStatusPill" class="dot-pill warn">Đang chờ thanh toán</span>
-          </div>
-
-          <div class="bg-white rounded-2xl p-3.5 shadow-2xl">
-            <img id="qrImage" alt="VietQR" class="w-[260px] h-[260px] object-contain rounded-lg" />
-          </div>
-
-          <div class="w-full rounded-xl bg-zinc-950 border border-white/[0.08] p-3.5 space-y-2 text-xs">
-            <div class="flex justify-between gap-2">
-              <span class="text-zinc-500">Ngân hàng</span>
-              <span id="qrBankName" class="text-zinc-200 font-medium text-right">—</span>
-            </div>
-            <div class="flex justify-between gap-2">
-              <span class="text-zinc-500">Số TK (VA)</span>
-              <span id="qrAccountNum" class="text-cyan-400 font-bold tracking-wide tabular-nums">—</span>
-            </div>
-            <div class="flex justify-between gap-2">
-              <span class="text-zinc-500">Chủ tài khoản</span>
-              <span id="qrAccountName" class="text-zinc-200 font-medium text-right">—</span>
-            </div>
-            <div class="flex justify-between gap-2">
-              <span class="text-zinc-500">Số tiền</span>
-              <span id="qrAmountDisplay" class="text-emerald-400 font-bold tabular-nums">—</span>
-            </div>
-          </div>
-
-          <div class="w-full grid grid-cols-3 gap-2">
-            <button id="btnCopyVa" class="btn-secondary justify-center py-2">
-              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-              <span>Copy VA</span>
-            </button>
-            <button id="btnCheckQrStatus" class="btn-secondary justify-center py-2">
-              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-              <span>Kiểm tra</span>
-            </button>
-            <button id="btnDownloadQr" class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold transition-colors">
+            <button id="btnModalDownload" class="btn-white">
               <i data-lucide="download" class="w-3.5 h-3.5"></i>
-              <span>Tải QR</span>
+              <span>Tải PNG</span>
+            </button>
+            <button id="btnClosePreview" class="btn-ghost">
+              <i data-lucide="x" class="w-4 h-4"></i>
+              <span>Đóng</span>
             </button>
           </div>
         </div>
-      </div>
-    </div>
-  </main>
-
-  <!-- FULLSCREEN IMAGE PREVIEW MODAL -->
-  <div id="previewModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-6 gap-4">
-    <div class="w-full max-w-5xl flex items-center justify-between">
-      <span id="previewModalInfo" class="text-xs text-zinc-400 tabular-nums">Xem trước ảnh xuất</span>
-      <div class="flex items-center gap-2">
-        <button id="btnModalSave" class="btn-secondary">
-          <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
-          <span>Lưu máy</span>
-        </button>
-        <button id="btnModalDownload" class="btn-white">
-          <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span>Tải PNG</span>
-        </button>
-        <button id="btnClosePreview" class="btn-ghost">
-          <i data-lucide="x" class="w-4 h-4"></i>
-          <span>Đóng</span>
-        </button>
-      </div>
-    </div>
-    <div class="flex-1 min-h-0 flex items-center justify-center w-full">
-      <img id="previewModalImg" alt="Preview" class="max-w-full max-h-full rounded-2xl shadow-2xl ring-1 ring-white/15 object-contain" />
-    </div>
-  </div>
-
-  <!-- CONFIRM DELETE MODAL -->
-  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-sm bg-studio-panel border border-white/10 rounded-2xl p-5 space-y-4 shadow-2xl">
-      <div class="flex items-start gap-3">
-        <div class="w-9 h-9 rounded-xl bg-rose-500/15 text-rose-400 grid place-items-center shrink-0">
-          <i data-lucide="trash-2" class="w-4 h-4"></i>
-        </div>
-        <div class="space-y-1">
-          <h3 id="confirmTitle" class="text-sm font-semibold text-white">Xác nhận xóa</h3>
-          <p id="confirmMsg" class="text-xs text-zinc-400 leading-relaxed">Bạn có chắc chắn muốn xóa mục này không?</p>
+        <div class="flex-1 min-h-0 flex items-center justify-center w-full">
+          <img id="previewModalImg" alt="Preview"
+            class="max-w-full max-h-full rounded-2xl shadow-2xl ring-1 ring-white/15 object-contain" />
         </div>
       </div>
-      <div class="flex items-center justify-end gap-2 pt-1">
-        <button id="btnConfirmCancel" class="btn-ghost px-4 py-2">Hủy</button>
-        <button id="btnConfirmOk" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-xs font-semibold transition-colors">Xóa ngay</button>
+
+      <!-- CONFIRM DELETE MODAL -->
+      <div id="confirmModal"
+        class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-studio-panel border border-white/10 rounded-2xl p-5 space-y-4 shadow-2xl">
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-rose-500/15 text-rose-400 grid place-items-center shrink-0">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </div>
+            <div class="space-y-1">
+              <h3 id="confirmTitle" class="text-sm font-semibold text-white">Xác nhận xóa</h3>
+              <p id="confirmMsg" class="text-xs text-zinc-400 leading-relaxed">Bạn có chắc chắn muốn xóa mục này không?
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button id="btnConfirmCancel" class="btn-ghost px-4 py-2">Hủy</button>
+            <button id="btnConfirmOk"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-xs font-semibold transition-colors">Xóa
+              ngay</button>
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
 
-  <div id="toast" class="hidden fixed bottom-5 right-5 bg-zinc-900 border border-white/15 text-zinc-100 px-4 py-2.5 rounded-xl text-xs font-medium shadow-2xl z-50"></div>
+      <div id="toast"
+        class="hidden fixed bottom-5 right-5 bg-zinc-900 border border-white/15 text-zinc-100 px-4 py-2.5 rounded-xl text-xs font-medium shadow-2xl z-50">
+      </div>
 
-  <script src="app.js?v=3"></script>
-  <script>
-    if (window.lucide) lucide.createIcons();
-  </script>
+      <script src="app.js?v=3"></script>
+      <script>
+        if (window.lucide) lucide.createIcons();
+      </script>
 </body>
+
 </html>

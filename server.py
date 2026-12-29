@@ -74,8 +74,15 @@ def _get_session_folder(now: datetime | None = None) -> Path:
     return folder
 
 
+def _sanitize_filename(name: str, fallback: str = "audio") -> str:
+    # Keep Vietnamese Unicode letters and spaces; strip only illegal Windows filename chars
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", (name or "").strip())
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" .")
+    return cleaned or fallback
+
+
 def _resolve_unique_path(folder: Path, prefix: str, ext: str) -> Path:
-    safe_name = re.sub(r"[^a-zA-Z0-9_\-]", "_", (prefix or "").strip()).strip("_")
+    safe_name = _sanitize_filename(prefix, fallback="")
     if not safe_name:
         idx = 1
         while (folder / f"video_{idx:02d}{ext}").exists():
@@ -409,7 +416,7 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                 voice_mode = payload.get("voiceMode", "adam")
                 prefix = (payload.get("filename") or "").strip()
                 save_history = bool(payload.get("saveHistory", True))
-                safe_base = re.sub(r"[^a-zA-Z0-9_\-]", "_", prefix).strip("_") or f"{voice_mode}_voice"
+                safe_base = _sanitize_filename(prefix, fallback=f"{voice_mode}_voice")
 
                 speed = float(payload.get("speed", 1.0))
                 pitch = float(payload.get("pitch", 0.0))
@@ -535,8 +542,8 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                         src = HISTORY_DIR / it.get("file", "")
                         if not src.is_file():
                             continue
-                        grp = re.sub(r"[^a-zA-Z0-9_\-\s]", "_", it.get("videoGroup") or "Video").strip() or "Video"
-                        base = it.get("baseName") or "audio"
+                        grp = _sanitize_filename(it.get("videoGroup") or "Video", fallback="Video")
+                        base = _sanitize_filename(it.get("baseName") or "audio", fallback="audio")
                         key = f"{grp}/{base}"
                         cnt = used_names.get(key, 0) + 1
                         used_names[key] = cnt
