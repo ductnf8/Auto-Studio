@@ -1038,6 +1038,30 @@
   const emotionTagBar = document.getElementById("emotionTagBar");
 
   let framesData = []; // [{ text, url, filename, status }]
+  let activeVideoGroup = null;
+
+  function getSessionDateLabel() {
+    const now = new Date();
+    if (now.getHours() >= 18) now.setDate(now.getDate() + 1);
+    const dd = String(now.getDate()).padStart(2, "0");
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const yyyy = now.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+
+  function computeNextVideoGroup() {
+    const custom = ttsFileNameEl.value.trim();
+    if (custom) return custom;
+    const todayLabel = getSessionDateLabel();
+    const existing = new Set(
+      historyItems
+        .filter((it) => (it.dateLabel || "") === todayLabel)
+        .map((it) => it.videoGroup || "")
+    );
+    let n = 1;
+    while (existing.has(`Video ${n}`)) n++;
+    return `Video ${n}`;
+  }
 
   function extractEmotionTag(str) {
     const m = str.trim().match(/^\[([A-Za-z_]+)\]/);
@@ -1116,11 +1140,11 @@
   async function generateSingleFrame(idx) {
     const f = framesData[idx];
     if (!f || !f.text.trim()) return;
+    if (!activeVideoGroup) activeVideoGroup = computeNextVideoGroup();
     f.status = "loading";
     renderFramesUI();
     try {
-      const base = (ttsFileNameEl.value.trim() || "frame").replace(/\.mp3$/i, "");
-      const fname = `${base}_${String(idx + 1).padStart(2, "0")}`;
+      const fname = `frame_${String(idx + 1).padStart(2, "0")}`;
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1128,6 +1152,7 @@
           voiceMode: state.voiceMode,
           text: f.text.trim(),
           filename: fname,
+          videoGroup: activeVideoGroup,
           speed: Number(localSpeedEl.value) / 100,
           pitch: Number(localPitchEl.value) / 10,
           saveHistory: chkSaveHistory.checked,
@@ -1165,12 +1190,15 @@
       .map((p) => p.trim())
       .filter(Boolean);
     if (parts.length === 0) return;
+    activeVideoGroup = computeNextVideoGroup();
     framesData = parts.map((text) => ({ text, url: null, filename: null, status: "idle" }));
     ttsTextEl.classList.add("hidden");
     emotionTagBar.classList.add("hidden");
     framesView.classList.remove("hidden");
+    btnSplitFrames.classList.add("hidden");
+    btnBackToText.classList.remove("hidden");
     renderFramesUI();
-    showToast(`Đã tách thành ${framesData.length} Frame`);
+    showToast(`Đã tách ${framesData.length} Frame (${activeVideoGroup})`);
   });
 
   btnBackToText.addEventListener("click", () => {
@@ -1178,19 +1206,22 @@
     framesView.classList.add("hidden");
     ttsTextEl.classList.remove("hidden");
     emotionTagBar.classList.remove("hidden");
+    btnBackToText.classList.add("hidden");
+    btnSplitFrames.classList.remove("hidden");
   });
 
   btnGenAllFrames.addEventListener("click", async () => {
     if (framesData.length === 0) return;
+    activeVideoGroup = computeNextVideoGroup();
     btnGenAllFrames.disabled = true;
     for (let i = 0; i < framesData.length; i++) {
       btnGenAllFrames.textContent = `Đang tạo ${i + 1}/${framesData.length}...`;
       await generateSingleFrame(i);
     }
     btnGenAllFrames.disabled = false;
-    btnGenAllFrames.innerHTML = `<i data-lucide="play" class="w-3 h-3 fill-current"></i><span>Tạo tất cả Frame</span>`;
+    btnGenAllFrames.innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i><span>Tạo tất cả Frame</span>`;
     if (window.lucide) lucide.createIcons();
-    showToast(`Hoàn tất tạo ${framesData.length} Frame!`);
+    showToast(`Hoàn tất ${framesData.length} Frame → ${activeVideoGroup}!`);
   });
 
   state.voiceMode = localStorage.getItem("tt_tts_voiceMode") || "adam";
@@ -1212,47 +1243,149 @@
   function renderHistoryList() {
     historyCountEl.textContent = `(${historyItems.length})`;
     if (historyItems.length === 0) {
-      historyListEl.innerHTML = `<div class="px-5 py-6 text-center text-xs text-zinc-500">Chưa có giọng đọc nào trong lịch sử.</div>`;
+      historyListEl.innerHTML = `<div class="py-5 text-center text-xs text-zinc-500">Chưa có giọng đọc nào trong lịch sử.</div>`;
       selectedHistoryIds.clear();
       updateHistoryBulkBar();
       return;
     }
-    historyListEl.innerHTML = historyItems
-      .map((it) => {
-        const checked = selectedHistoryIds.has(it.id) ? "checked" : "";
-        const badge = it.voiceMode === "google" ? "Google" : "Adam";
-        return `
-        <div class="px-5 py-2.5 flex items-center gap-3 hover:bg-white/[0.02] transition-colors">
-          <input type="checkbox" class="hist-chk w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer shrink-0" data-id="${escapeHtml(it.id)}" ${checked} />
-          <button type="button" class="hist-play w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white grid place-items-center shrink-0" data-url="${escapeHtml(it.url)}" data-name="${escapeHtml(it.displayName)}" title="Nghe thử">
-            <i data-lucide="play" class="w-3 h-3 fill-current"></i>
-          </button>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-semibold text-zinc-100 truncate">${escapeHtml(it.displayName)}</span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.07] text-zinc-400 shrink-0">${badge}</span>
-              <span class="text-[10.5px] text-zinc-500 shrink-0 tabular-nums">${escapeHtml(it.createdAt || "")}</span>
-            </div>
-            <p class="text-[11.5px] text-zinc-500 truncate mt-0.5">${escapeHtml(it.preview || "")}</p>
-          </div>
-          <a href="${escapeHtml(it.url)}" download="${escapeHtml(it.displayName)}" class="inline-flex items-center gap-1.5 py-1 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-zinc-950 text-[11px] font-semibold transition-colors shrink-0">
-            <i data-lucide="download" class="w-3 h-3"></i>
-            <span>Tải MP3</span>
-          </a>
-          <button type="button" class="hist-del p-1.5 text-zinc-500 hover:text-rose-400 shrink-0" data-id="${escapeHtml(it.id)}" title="Xóa">
-            <i data-lucide="x" class="w-3.5 h-3.5"></i>
-          </button>
-        </div>`;
-      })
-      .join("");
 
+    // Group items: Level 1 = Date (dd/mm/yyyy), Level 2 = Video folder (Video 1, Video 2...), Level 3 = Frames
+    const dateMap = new Map();
+    for (const it of historyItems) {
+      const dLabel = it.dateLabel || getSessionDateLabel();
+      const vGroup = it.videoGroup || it.baseName || "Video 1";
+      if (!dateMap.has(dLabel)) dateMap.set(dLabel, new Map());
+      const vMap = dateMap.get(dLabel);
+      if (!vMap.has(vGroup)) vMap.set(vGroup, []);
+      vMap.get(vGroup).push(it);
+    }
+
+    let html = "";
+    for (const [dateLabel, videoMap] of dateMap.entries()) {
+      const allDateIds = [];
+      for (const arr of videoMap.values()) arr.forEach((x) => allDateIds.push(x.id));
+      const dateAllChecked = allDateIds.length > 0 && allDateIds.every((id) => selectedHistoryIds.has(id));
+
+      let videosHtml = "";
+      for (const [videoName, itemsInVideo] of videoMap.entries()) {
+        // Show frames in ascending creation order inside a video folder (frame_01 -> frame_07)
+        const ordered = [...itemsInVideo].reverse();
+        const vidIds = ordered.map((x) => x.id);
+        const vidAllChecked = vidIds.length > 0 && vidIds.every((id) => selectedHistoryIds.has(id));
+
+        const framesHtml = ordered
+          .map((it) => {
+            const checked = selectedHistoryIds.has(it.id) ? "checked" : "";
+            const badge = it.voiceMode === "google" ? "Google" : "Adam";
+            return `
+            <div class="pl-8 pr-3 py-2 flex items-center gap-2.5 hover:bg-white/[0.03] rounded-lg transition-colors">
+              <input type="checkbox" class="hist-chk w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer shrink-0" data-id="${escapeHtml(it.id)}" ${checked} />
+              <button type="button" class="hist-play w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-white grid place-items-center shrink-0" data-url="${escapeHtml(it.url)}" data-name="${escapeHtml(it.displayName)}" title="Nghe thử">
+                <i data-lucide="play" class="w-3 h-3 fill-current"></i>
+              </button>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-medium text-zinc-100 truncate">${escapeHtml(it.displayName)}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.07] text-zinc-400 shrink-0">${badge}</span>
+                  <span class="text-[10.5px] text-zinc-500 shrink-0 tabular-nums">${escapeHtml(it.createdAt || "")}</span>
+                </div>
+                <p class="text-[11px] text-zinc-500 truncate">${escapeHtml(it.preview || "")}</p>
+              </div>
+              <a href="${escapeHtml(it.url)}" download="${escapeHtml(it.displayName)}" class="inline-flex items-center gap-1 py-1 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-zinc-950 text-[11px] font-semibold transition-colors shrink-0">
+                <i data-lucide="download" class="w-3 h-3"></i>
+                <span>Tải MP3</span>
+              </a>
+              <button type="button" class="hist-del p-1 text-zinc-500 hover:text-rose-400 shrink-0" data-id="${escapeHtml(it.id)}" title="Xóa">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>`;
+          })
+          .join("");
+
+        videosHtml += `
+        <details open class="ml-4 rounded-xl bg-zinc-950/60 border border-white/[0.06] overflow-hidden">
+          <summary class="px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-white/[0.03] list-none">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input type="checkbox" class="grp-chk w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer" data-ids="${escapeHtml(vidIds.join(","))}" ${vidAllChecked ? "checked" : ""} />
+              <i data-lucide="folder" class="w-4 h-4 text-cyan-400 shrink-0"></i>
+              <span class="text-xs font-semibold text-zinc-100 truncate">${escapeHtml(videoName)}</span>
+              <span class="text-[11px] text-zinc-500 shrink-0">(${ordered.length} file)</span>
+            </div>
+            <button type="button" class="grp-dl text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10" data-ids="${escapeHtml(vidIds.join(","))}" data-name="${escapeHtml(videoName)}">
+              <i data-lucide="download" class="w-3 h-3"></i>
+              <span>Tải folder</span>
+            </button>
+          </summary>
+          <div class="pb-1.5 border-t border-white/[0.04]">${framesHtml}</div>
+        </details>`;
+      }
+
+      html += `
+      <details open class="rounded-xl bg-studio-bg/60 border border-white/[0.07] p-2 space-y-2">
+        <summary class="px-2 py-1.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-white/[0.02] rounded-lg list-none">
+          <div class="flex items-center gap-2.5">
+            <input type="checkbox" class="grp-chk w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer" data-ids="${escapeHtml(allDateIds.join(","))}" ${dateAllChecked ? "checked" : ""} />
+            <i data-lucide="calendar" class="w-4 h-4 text-amber-400"></i>
+            <span class="text-xs font-bold text-white">Ngày ${escapeHtml(dateLabel)}</span>
+            <span class="text-[11px] text-zinc-500">(${videoMap.size} folder • ${allDateIds.length} file)</span>
+          </div>
+        </summary>
+        <div class="space-y-2">${videosHtml}</div>
+      </details>`;
+    }
+
+    historyListEl.innerHTML = html;
     if (window.lucide) lucide.createIcons();
+
+    // Prevent clicking checkbox/button inside <summary> from toggling <details>
+    historyListEl.querySelectorAll(".grp-chk").forEach((chk) => {
+      chk.addEventListener("click", (e) => e.stopPropagation());
+      chk.addEventListener("change", () => {
+        const ids = (chk.dataset.ids || "").split(",").filter(Boolean);
+        ids.forEach((id) => {
+          if (chk.checked) selectedHistoryIds.add(id);
+          else selectedHistoryIds.delete(id);
+        });
+        renderHistoryList();
+      });
+    });
+
+    historyListEl.querySelectorAll(".grp-dl").forEach((btn) => {
+      btn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const ids = (btn.dataset.ids || "").split(",").filter(Boolean);
+        if (ids.length === 1) {
+          const it = historyItems.find((x) => x.id === ids[0]);
+          if (it) {
+            const a = document.createElement("a");
+            a.href = it.url;
+            a.download = it.displayName;
+            a.click();
+          }
+          return;
+        }
+        const res = await fetch("/api/history/download-zip", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids }),
+        });
+        if (!res.ok) return showToast("Lỗi tải folder");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${(btn.dataset.name || "video").replace(/\s+/g, "_")}.zip`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      });
+    });
 
     historyListEl.querySelectorAll(".hist-chk").forEach((el) => {
       el.addEventListener("change", () => {
         if (el.checked) selectedHistoryIds.add(el.dataset.id);
         else selectedHistoryIds.delete(el.dataset.id);
-        updateHistoryBulkBar();
+        renderHistoryList();
       });
     });
 
@@ -1476,6 +1609,7 @@
           voiceMode: state.voiceMode,
           text,
           filename: document.getElementById("ttsFileName").value.trim(),
+          videoGroup: computeNextVideoGroup(),
           speed: Number(localSpeedEl.value) / 100,
           pitch: Number(localPitchEl.value) / 10,
           saveHistory: chkSaveHistory.checked,

@@ -450,6 +450,14 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                 rel_url = f"/history-file/{stored_name}"
 
                 if save_history:
+                    now = datetime.now()
+                    target_date = (now + timedelta(days=1)) if now.hour >= 18 else now
+                    date_label = target_date.strftime("%d/%m/%Y")
+                    date_key = target_date.strftime("%Y-%m-%d")
+                    video_group = (payload.get("videoGroup") or "").strip()
+                    if not video_group:
+                        video_group = prefix or "Video 1"
+
                     items = _load_history()
                     items.insert(0, {
                         "id": item_id,
@@ -458,10 +466,13 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                         "baseName": safe_base,
                         "voiceMode": voice_mode,
                         "preview": text[:90].replace("\n", " "),
-                        "createdAt": datetime.now().strftime("%H:%M %d/%m"),
+                        "createdAt": now.strftime("%H:%M"),
+                        "dateKey": date_key,
+                        "dateLabel": date_label,
+                        "videoGroup": video_group,
                         "url": rel_url,
                     })
-                    _save_history(items[:100])
+                    _save_history(items[:200])
 
                 return self._send_json({
                     "ok": True,
@@ -524,10 +535,13 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                         src = HISTORY_DIR / it.get("file", "")
                         if not src.is_file():
                             continue
+                        grp = re.sub(r"[^a-zA-Z0-9_\-\s]", "_", it.get("videoGroup") or "Video").strip() or "Video"
                         base = it.get("baseName") or "audio"
-                        cnt = used_names.get(base, 0) + 1
-                        used_names[base] = cnt
-                        arcname = f"{base}.mp3" if cnt == 1 else f"{base}_{cnt}.mp3"
+                        key = f"{grp}/{base}"
+                        cnt = used_names.get(key, 0) + 1
+                        used_names[key] = cnt
+                        fname = f"{base}.mp3" if cnt == 1 else f"{base}_{cnt}.mp3"
+                        arcname = f"{grp}/{fname}"
                         zf.write(src, arcname=arcname)
                 data = buf.getvalue()
                 self.send_response(200)

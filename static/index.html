@@ -289,26 +289,20 @@
     </aside>
   </main>
 
-  <!-- TAB 2: ADAM AI VOICE STUDIO -->
-  <main class="flex flex-1 flex-col items-center p-5 gap-4 overflow-y-auto canvas-stage" id="tabAudio">
-    <div class="w-full max-w-6xl min-h-[460px] max-h-[560px] shrink-0 bg-studio-panel border border-white/[0.08] rounded-2xl grid grid-cols-[1fr_340px] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+  <!-- TAB 2: ADAM AI VOICE STUDIO (Full Spacious Layout) -->
+  <main class="flex flex-1 flex-col p-4 gap-3.5 overflow-y-auto canvas-stage" id="tabAudio">
+    <div class="w-full flex-1 min-h-[430px] bg-studio-panel border border-white/[0.08] rounded-2xl grid grid-cols-[1fr_330px] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
 
-      <!-- Left: Script & Player -->
-      <div class="p-6 flex flex-col gap-3.5 border-r border-white/[0.07] min-h-0">
+      <!-- Left: Script & Frames -->
+      <div class="p-5 flex flex-col gap-3 border-r border-white/[0.07] min-h-0">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="text-base font-semibold text-white">Kịch bản giọng đọc</span>
-            <span class="info-btn" data-tip="Xuống 2 dòng (dòng trống) để phân cách các Frame, rồi bấm 'Tách Frame' để chia từng cảnh riêng và tạo giọng từng frame hoặc tất cả.">
+            <span class="info-btn" data-tip="Xuống 2 dòng (dòng trống) để phân cách các Frame, rồi bấm 'Tách Frame' ở cột bên phải.">
               <i data-lucide="info" class="w-3.5 h-3.5"></i>
             </span>
           </div>
-          <div class="flex items-center gap-2.5">
-            <button type="button" id="btnSplitFrames" class="btn-secondary py-1 px-2.5 text-[11.5px]" data-tip="Tự động tách kịch bản thành từng Frame theo dòng trống">
-              <i data-lucide="layout-list" class="w-3.5 h-3.5 text-cyan-400"></i>
-              <span>Tách Frame</span>
-            </button>
-            <span id="charCount" class="text-xs text-zinc-400 tabular-nums">0 ký tự</span>
-          </div>
+          <span id="charCount" class="text-xs text-zinc-400 tabular-nums">0 ký tự</span>
         </div>
 
         <!-- Quick Emotion Tag Chips -->
@@ -324,30 +318,23 @@
           <button type="button" class="emo-chip" data-tag="[CONFIDENT]">[CONFIDENT]</button>
         </div>
 
-        <textarea id="ttsText" class="field flex-1 min-h-[210px] text-[15px] leading-relaxed p-4 resize-none" placeholder="Nhập nội dung cần chuyển thành giọng nói (xuống 2 dòng để tách Frame)..."></textarea>
+        <textarea id="ttsText" class="field flex-1 min-h-[240px] text-[15px] leading-relaxed p-4 resize-none" placeholder="Nhập nội dung cần chuyển thành giọng nói (xuống 2 dòng để tách Frame)..."></textarea>
 
         <!-- FRAME TIMELINE VIEW (shown when user clicks Tách Frame) -->
-        <div id="framesView" class="hidden flex-1 min-h-[210px] flex flex-col gap-2.5 overflow-hidden">
+        <div id="framesView" class="hidden flex-1 min-h-[240px] flex flex-col gap-2.5 overflow-hidden">
           <div class="flex items-center justify-between gap-2 px-1">
-            <span id="framesSummary" class="text-xs font-medium text-cyan-400">0 Frame</span>
-            <div class="flex items-center gap-2">
-              <button type="button" id="btnGenAllFrames" class="inline-flex items-center gap-1.5 py-1 px-3 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-zinc-950 text-[11.5px] font-bold transition-colors">
-                <i data-lucide="play" class="w-3 h-3 fill-current"></i>
-                <span>Tạo tất cả Frame</span>
-              </button>
-              <button type="button" id="btnBackToText" class="btn-ghost py-1 px-2.5 text-[11.5px]">
-                <i data-lucide="align-left" class="w-3.5 h-3.5"></i>
-                <span>Văn bản</span>
-              </button>
-            </div>
+            <span id="framesSummary" class="text-xs font-semibold text-cyan-400">0 Frame</span>
+            <button type="button" id="btnGenAllFrames" class="inline-flex items-center gap-1.5 py-1.5 px-3.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-zinc-950 text-xs font-bold transition-colors">
+              <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+              <span>Tạo tất cả Frame</span>
+            </button>
           </div>
           <div id="framesContainer" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
         </div>
 
         <div class="flex items-center gap-2.5 pt-0.5">
-          <span class="text-xs text-zinc-400">Tên file:</span>
-          <input type="text" id="ttsFileName" class="field max-w-[220px]" value="" placeholder="Để trống = tự đặt video_01" />
-          <span class="text-xs text-zinc-500">.mp3</span>
+          <span class="text-xs text-zinc-400">Tên video / file:</span>
+          <input type="text" id="ttsFileName" class="field max-w-[240px]" value="" placeholder="Để trống = tự đặt Video 1" />
         </div>
 
         <div id="audioResultBox" class="hidden flex items-center gap-3 p-3 rounded-xl bg-zinc-950 border border-white/[0.08]">
@@ -360,13 +347,31 @@
       </div>
 
       <!-- Right: Voice Settings -->
-      <aside class="p-6 flex flex-col gap-5 bg-studio-bg/40">
-        <div class="space-y-2.5">
+      <aside class="p-5 flex flex-col gap-4 bg-studio-bg/40">
+        <div class="space-y-2">
           <span class="label-xs">Giọng đọc</span>
           <div class="seg-group grid-cols-2" id="voiceModeSeg">
             <button class="seg-btn active py-2" data-voice-mode="adam">Giọng Adam</button>
             <button class="seg-btn py-2" data-voice-mode="google">Chị Google</button>
           </div>
+        </div>
+
+        <!-- Prominent Split Frames button on right panel -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="label-xs">Chế độ kịch bản</span>
+            <span class="info-btn tip-right" data-tip="Tự động chia kịch bản theo dòng trống thành từng Frame riêng để tạo giọng từng cảnh và gom vào 1 folder Video trong Lịch sử.">
+              <i data-lucide="info" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+          <button type="button" id="btnSplitFrames" class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-300 text-xs font-semibold transition-colors">
+            <i data-lucide="layout-list" class="w-4 h-4"></i>
+            <span>Tách Frame tự động</span>
+          </button>
+          <button type="button" id="btnBackToText" class="hidden w-full btn-secondary justify-center py-2">
+            <i data-lucide="align-left" class="w-4 h-4"></i>
+            <span>Quay lại văn bản</span>
+          </button>
         </div>
 
         <!-- Speed control with prominent - / + -->
@@ -401,11 +406,11 @@
         </div>
 
         <!-- Save History Checkbox + Generate Button -->
-        <div class="mt-auto pt-3 space-y-3">
+        <div class="mt-auto pt-2 space-y-3">
           <label class="flex items-center gap-2.5 cursor-pointer select-none text-xs text-zinc-300 hover:text-white">
             <input type="checkbox" id="chkSaveHistory" checked class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
             <span>Lưu vào lịch sử</span>
-            <span class="info-btn tip-right ml-auto" data-tip="Khi tích chọn, giọng tạo ra sẽ lưu vào danh sách Lịch sử bên dưới để nghe lại, chọn tải MP3 hoặc lưu vào fileSave.">
+            <span class="info-btn tip-right ml-auto" data-tip="Khi tích chọn, giọng tạo ra sẽ lưu vào cây Lịch sử bên dưới (theo Ngày → Video → Frame).">
               <i data-lucide="info" class="w-3.5 h-3.5"></i>
             </span>
           </label>
@@ -417,8 +422,8 @@
       </aside>
     </div>
 
-    <!-- HISTORY LIST PANEL -->
-    <section class="w-full max-w-6xl bg-studio-panel border border-white/[0.08] rounded-2xl overflow-hidden shadow-xl shrink-0" id="historyPanel">
+    <!-- MULTI-LEVEL HISTORY TREE PANEL (Date -> Video Folder -> Frames) -->
+    <section class="w-full bg-studio-panel border border-white/[0.08] rounded-2xl overflow-hidden shadow-xl shrink-0" id="historyPanel">
       <div class="px-5 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <label class="flex items-center gap-2 cursor-pointer select-none text-xs text-zinc-300">
@@ -443,8 +448,8 @@
         </div>
       </div>
 
-      <div id="historyList" class="divide-y divide-white/[0.05] max-h-[260px] overflow-y-auto">
-        <div class="px-5 py-6 text-center text-xs text-zinc-500">Chưa có giọng đọc nào trong lịch sử.</div>
+      <div id="historyList" class="p-3 space-y-2 max-h-[340px] overflow-y-auto">
+        <div class="py-5 text-center text-xs text-zinc-500">Chưa có giọng đọc nào trong lịch sử.</div>
       </div>
     </section>
   </main>
