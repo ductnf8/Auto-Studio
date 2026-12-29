@@ -1240,6 +1240,38 @@
     chkHistoryAll.checked = historyItems.length > 0 && count === historyItems.length;
   }
 
+  // Custom Confirm Delete Modal
+  const confirmModal = document.getElementById("confirmModal");
+  const confirmTitleEl = document.getElementById("confirmTitle");
+  const confirmMsgEl = document.getElementById("confirmMsg");
+  const btnConfirmCancel = document.getElementById("btnConfirmCancel");
+  const btnConfirmOk = document.getElementById("btnConfirmOk");
+  let confirmResolve = null;
+
+  function askConfirm(title, message) {
+    confirmTitleEl.textContent = title;
+    confirmMsgEl.textContent = message;
+    confirmModal.classList.remove("hidden");
+    return new Promise((resolve) => {
+      confirmResolve = resolve;
+    });
+  }
+
+  function closeConfirm(result) {
+    confirmModal.classList.add("hidden");
+    if (confirmResolve) {
+      const fn = confirmResolve;
+      confirmResolve = null;
+      fn(result);
+    }
+  }
+
+  btnConfirmCancel.addEventListener("click", () => closeConfirm(false));
+  btnConfirmOk.addEventListener("click", () => closeConfirm(true));
+  confirmModal.addEventListener("click", (e) => {
+    if (e.target === confirmModal) closeConfirm(false);
+  });
+
   function renderHistoryList() {
     historyCountEl.textContent = `(${historyItems.length})`;
     if (historyItems.length === 0) {
@@ -1253,7 +1285,7 @@
     const dateMap = new Map();
     for (const it of historyItems) {
       const dLabel = it.dateLabel || getSessionDateLabel();
-      const vGroup = it.videoGroup || it.baseName || "Video 1";
+      const vGroup = it.videoGroup || "Video 1";
       if (!dateMap.has(dLabel)) dateMap.set(dLabel, new Map());
       const vMap = dateMap.get(dLabel);
       if (!vMap.has(vGroup)) vMap.set(vGroup, []);
@@ -1268,7 +1300,7 @@
 
       let videosHtml = "";
       for (const [videoName, itemsInVideo] of videoMap.entries()) {
-        // Show frames in ascending creation order inside a video folder (frame_01 -> frame_07)
+        // Show frames in ascending order inside a video folder (frame_01 -> frame_07)
         const ordered = [...itemsInVideo].reverse();
         const vidIds = ordered.map((x) => x.id);
         const vidAllChecked = vidIds.length > 0 && vidIds.every((id) => selectedHistoryIds.has(id));
@@ -1278,7 +1310,7 @@
             const checked = selectedHistoryIds.has(it.id) ? "checked" : "";
             const badge = it.voiceMode === "google" ? "Google" : "Adam";
             return `
-            <div class="pl-8 pr-3 py-2 flex items-center gap-2.5 hover:bg-white/[0.03] rounded-lg transition-colors">
+            <div class="pl-3 pr-2 py-2 flex items-center gap-2.5 hover:bg-white/[0.03] rounded-lg transition-colors">
               <input type="checkbox" class="hist-chk w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer shrink-0" data-id="${escapeHtml(it.id)}" ${checked} />
               <button type="button" class="hist-play w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-white grid place-items-center shrink-0" data-url="${escapeHtml(it.url)}" data-name="${escapeHtml(it.displayName)}" title="Nghe thử">
                 <i data-lucide="play" class="w-3 h-3 fill-current"></i>
@@ -1295,7 +1327,7 @@
                 <i data-lucide="download" class="w-3 h-3"></i>
                 <span>Tải MP3</span>
               </a>
-              <button type="button" class="hist-del p-1 text-zinc-500 hover:text-rose-400 shrink-0" data-id="${escapeHtml(it.id)}" title="Xóa">
+              <button type="button" class="hist-del p-1 text-zinc-500 hover:text-rose-400 shrink-0" data-id="${escapeHtml(it.id)}" data-name="${escapeHtml(it.displayName)}" title="Xóa file">
                 <i data-lucide="x" class="w-3.5 h-3.5"></i>
               </button>
             </div>`;
@@ -1303,41 +1335,47 @@
           .join("");
 
         videosHtml += `
-        <details open class="ml-4 rounded-xl bg-zinc-950/60 border border-white/[0.06] overflow-hidden">
-          <summary class="px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-white/[0.03] list-none">
+        <details open class="rounded-xl bg-zinc-950/70 border border-white/[0.07] overflow-hidden">
+          <summary class="px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-white/[0.03] list-none">
             <div class="flex items-center gap-2.5 min-w-0">
-              <input type="checkbox" class="grp-chk w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer" data-ids="${escapeHtml(vidIds.join(","))}" ${vidAllChecked ? "checked" : ""} />
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-500 shrink-0"></i>
+              <input type="checkbox" class="grp-chk w-4 h-4 rounded accent-emerald-500 cursor-pointer shrink-0" data-ids="${escapeHtml(vidIds.join(","))}" ${vidAllChecked ? "checked" : ""} />
               <i data-lucide="folder" class="w-4 h-4 text-cyan-400 shrink-0"></i>
-              <span class="text-xs font-semibold text-zinc-100 truncate">${escapeHtml(videoName)}</span>
-              <span class="text-[11px] text-zinc-500 shrink-0">(${ordered.length} file)</span>
+              <span class="text-xs font-semibold text-white truncate">${escapeHtml(videoName)}</span>
+              <span class="text-[11px] text-zinc-500 shrink-0">(${ordered.length} frame)</span>
             </div>
-            <button type="button" class="grp-dl text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10" data-ids="${escapeHtml(vidIds.join(","))}" data-name="${escapeHtml(videoName)}">
-              <i data-lucide="download" class="w-3 h-3"></i>
-              <span>Tải folder</span>
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" class="grp-dl text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20" data-ids="${escapeHtml(vidIds.join(","))}" data-name="${escapeHtml(videoName)}">
+                <i data-lucide="download" class="w-3 h-3"></i>
+                <span>Tải folder</span>
+              </button>
+              <button type="button" class="grp-del p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10" data-ids="${escapeHtml(vidIds.join(","))}" data-name="${escapeHtml(videoName)}" title="Xóa ${escapeHtml(videoName)}">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
           </summary>
-          <div class="pb-1.5 border-t border-white/[0.04]">${framesHtml}</div>
+          <div class="ml-6 pl-3 mr-2 mb-2 border-l border-white/10 space-y-0.5">${framesHtml}</div>
         </details>`;
       }
 
       html += `
-      <details open class="rounded-xl bg-studio-bg/60 border border-white/[0.07] p-2 space-y-2">
+      <details open class="rounded-xl bg-studio-bg/60 border border-white/[0.07] p-2.5 space-y-2.5">
         <summary class="px-2 py-1.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-white/[0.02] rounded-lg list-none">
           <div class="flex items-center gap-2.5">
-            <input type="checkbox" class="grp-chk w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer" data-ids="${escapeHtml(allDateIds.join(","))}" ${dateAllChecked ? "checked" : ""} />
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-500"></i>
+            <input type="checkbox" class="grp-chk w-4 h-4 rounded accent-emerald-500 cursor-pointer" data-ids="${escapeHtml(allDateIds.join(","))}" ${dateAllChecked ? "checked" : ""} />
             <i data-lucide="calendar" class="w-4 h-4 text-amber-400"></i>
             <span class="text-xs font-bold text-white">Ngày ${escapeHtml(dateLabel)}</span>
-            <span class="text-[11px] text-zinc-500">(${videoMap.size} folder • ${allDateIds.length} file)</span>
+            <span class="text-[11px] text-zinc-500">(${videoMap.size} video • ${allDateIds.length} file)</span>
           </div>
         </summary>
-        <div class="space-y-2">${videosHtml}</div>
+        <div class="ml-5 pl-3 border-l border-white/10 space-y-2">${videosHtml}</div>
       </details>`;
     }
 
     historyListEl.innerHTML = html;
     if (window.lucide) lucide.createIcons();
 
-    // Prevent clicking checkbox/button inside <summary> from toggling <details>
     historyListEl.querySelectorAll(".grp-chk").forEach((chk) => {
       chk.addEventListener("click", (e) => e.stopPropagation());
       chk.addEventListener("change", () => {
@@ -1347,6 +1385,32 @@
           else selectedHistoryIds.delete(id);
         });
         renderHistoryList();
+      });
+    });
+
+    historyListEl.querySelectorAll(".grp-del").forEach((btn) => {
+      btn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const ids = (btn.dataset.ids || "").split(",").filter(Boolean);
+        const name = btn.dataset.name || "Video";
+        const ok = await askConfirm(
+          `Xóa ${name}?`,
+          `Toàn bộ ${ids.length} file âm thanh bên trong "${name}" sẽ bị xóa vĩnh viễn khỏi lịch sử.`
+        );
+        if (!ok) return;
+        ids.forEach((id) => selectedHistoryIds.delete(id));
+        const res = await fetch("/api/history/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          historyItems = data.items || [];
+          renderHistoryList();
+          showToast(`Đã xóa ${name}`);
+        }
       });
     });
 
@@ -1402,6 +1466,9 @@
     historyListEl.querySelectorAll(".hist-del").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = btn.dataset.id;
+        const name = btn.dataset.name || "file này";
+        const ok = await askConfirm("Xóa file âm thanh?", `Bạn có chắc chắn muốn xóa "${name}" khỏi lịch sử?`);
+        if (!ok) return;
         selectedHistoryIds.delete(id);
         const res = await fetch("/api/history/delete", {
           method: "POST",
@@ -1439,6 +1506,11 @@
   btnHistoryDeleteSel.addEventListener("click", async () => {
     const ids = Array.from(selectedHistoryIds);
     if (!ids.length) return;
+    const ok = await askConfirm(
+      `Xóa ${ids.length} file đã chọn?`,
+      `Toàn bộ ${ids.length} file âm thanh đang tích chọn sẽ bị xóa khỏi lịch sử.`
+    );
+    if (!ok) return;
     const res = await fetch("/api/history/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

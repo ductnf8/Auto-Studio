@@ -289,9 +289,9 @@
     </aside>
   </main>
 
-  <!-- TAB 2: ADAM AI VOICE STUDIO (Full Spacious Layout) -->
-  <main class="flex flex-1 flex-col p-4 gap-3.5 overflow-y-auto canvas-stage" id="tabAudio">
-    <div class="w-full flex-1 min-h-[430px] bg-studio-panel border border-white/[0.08] rounded-2xl grid grid-cols-[1fr_330px] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+  <!-- TAB 2: ADAM AI VOICE STUDIO (Balanced Margins & Wider Right Controls) -->
+  <main class="flex flex-1 flex-col items-center px-6 py-5 gap-4 overflow-y-auto canvas-stage" id="tabAudio">
+    <div class="w-full max-w-[1200px] min-h-[430px] max-h-[540px] shrink-0 bg-studio-panel border border-white/[0.08] rounded-2xl grid grid-cols-[1fr_400px] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
 
       <!-- Left: Script & Frames -->
       <div class="p-5 flex flex-col gap-3 border-r border-white/[0.07] min-h-0">
@@ -423,7 +423,7 @@
     </div>
 
     <!-- MULTI-LEVEL HISTORY TREE PANEL (Date -> Video Folder -> Frames) -->
-    <section class="w-full bg-studio-panel border border-white/[0.08] rounded-2xl overflow-hidden shadow-xl shrink-0" id="historyPanel">
+    <section class="w-full max-w-[1200px] bg-studio-panel border border-white/[0.08] rounded-2xl overflow-hidden shadow-xl shrink-0" id="historyPanel">
       <div class="px-5 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <label class="flex items-center gap-2 cursor-pointer select-none text-xs text-zinc-300">
@@ -588,6 +588,25 @@
     </div>
     <div class="flex-1 min-h-0 flex items-center justify-center w-full">
       <img id="previewModalImg" alt="Preview" class="max-w-full max-h-full rounded-2xl shadow-2xl ring-1 ring-white/15 object-contain" />
+    </div>
+  </div>
+
+  <!-- CONFIRM DELETE MODAL -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-studio-panel border border-white/10 rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-rose-500/15 text-rose-400 grid place-items-center shrink-0">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </div>
+        <div class="space-y-1">
+          <h3 id="confirmTitle" class="text-sm font-semibold text-white">Xác nhận xóa</h3>
+          <p id="confirmMsg" class="text-xs text-zinc-400 leading-relaxed">Bạn có chắc chắn muốn xóa mục này không?</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btnConfirmCancel" class="btn-ghost px-4 py-2">Hủy</button>
+        <button id="btnConfirmOk" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-xs font-semibold transition-colors">Xóa ngay</button>
+      </div>
     </div>
   </div>
 
