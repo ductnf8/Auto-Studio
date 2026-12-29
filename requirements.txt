@@ -5,3 +5,6 @@ gTTS
 imageio-ffmpeg
 qrcode
 requests
+demucs
+munch
+descript-audio-codec

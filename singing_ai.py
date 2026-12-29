@@ -1,0 +1,168 @@
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import imageio_ffmpeg
+
+BASE_DIR = Path(__file__).resolve().parent
+SEED_VC_DIR = BASE_DIR / "seed_vc"
+VOICES_DIR = BASE_DIR / "voices"
+
+
+def _ffmpeg_env():
+    env = os.environ.copy()
+    env["HF_HUB_DISABLE_XET"] = "1"
+    ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+    ffmpeg_dir = str(Path(ffmpeg_exe).parent)
+    if ffmpeg_dir not in env.get("PATH", ""):
+        env["PATH"] = ffmpeg_dir + os.pathsep + env.get("PATH", "")
+    # Ensure standard 'ffmpeg.exe' alias exists if needed
+    return ffmpeg_exe, env
+
+
+def _to_wav(src: Path, dst_wav: Path, sr: int = 44100, channels: int = 2):
+    ffmpeg_exe, env = _ffmpeg_env()
+    cmd = [ffmpeg_exe, "-y", "-i", str(src), "-ac", str(channels), "-ar", str(sr), str(dst_wav)]
+    res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"FFmpeg convert failed: {res.stderr[-240:]}")
+
+
+def _to_mp3(src_wav: Path, dst_mp3: Path):
+    ffmpeg_exe, env = _ffmpeg_env()
+    cmd = [ffmpeg_exe, "-y", "-i", str(src_wav), "-codec:a", "libmp3lame", "-qscale:a", "2", str(dst_mp3)]
+    res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"FFmpeg mp3 failed: {res.stderr[-240:]}")
+
+
+def separate_song(input_audio: Path, job_dir: Path) -> tuple[Path, Path]:
+    """Use Demucs (htdemucs, 2 stems) on GPU to separate vocals and instrumental beat."""
+    job_dir.mkdir(parents=True, exist_ok=True)
+    src_wav = job_dir / "source_song.wav"
+    _to_wav(input_audio, src_wav, sr=44100, channels=2)
+
+    _, env = _ffmpeg_env()
+    demucs_out = job_dir / "demucs_out"
+    cmd = [
+        sys.executable, "-m", "demucs",
+        "-n", "htdemucs",
+        "--two-stems", "vocals",
+        "-o", str(demucs_out),
+        str(src_wav),
+    ]
+    res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"Demucs tách beat lỗi: {(res.stderr or res.stdout)[-300:]}")
+
+    stem_dir = demucs_out / "htdemucs" / src_wav.stem
+    vocals_wav = stem_dir / "vocals.wav"
+    beat_wav = stem_dir / "no_vocals.wav"
+    if not vocals_wav.is_file() or not beat_wav.is_file():
+        raise RuntimeError("Không tìm thấy file tách giọng/beat sau khi chạy Demucs.")
+
+    final_vocal_wav = job_dir / "vocals.wav"
+    final_beat_wav = job_dir / "beat.wav"
+    final_vocal_mp3 = job_dir / "vocals.mp3"
+    final_beat_mp3 = job_dir / "beat.mp3"
+
+    shutil.copy2(vocals_wav, final_vocal_wav)
+    shutil.copy2(beat_wav, final_beat_wav)
+    _to_mp3(final_vocal_wav, final_vocal_mp3)
+    _to_mp3(final_beat_wav, final_beat_mp3)
+
+    shutil.rmtree(demucs_out, ignore_errors=True)
+    src_wav.unlink(missing_ok=True)
+    return final_vocal_mp3, final_beat_mp3
+
+
+def convert_singing_voice(
+    source_vocal: Path,
+    target_voice: Path,
+    out_wav: Path,
+    pitch_shift: int = 0,
+    auto_f0: bool = True,
+    diffusion_steps: int = 25,
+) -> Path:
+    """Convert singing vocals to target voice using Seed-VC 44kHz singing model on GPU."""
+    if not (SEED_VC_DIR / "inference.py").is_file():
+        raise RuntimeError("Chưa cài Seed-VC trong d:\\AUTO\\seed_vc.")
+
+    work_dir = out_wav.parent / "_seedvc_tmp"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    src_clean = work_dir / "src_vocal.wav"
+    _to_wav(source_vocal, src_clean, sr=44100, channels=1)
+
+    _, env = _ffmpeg_env()
+    vc_out_dir = work_dir / "out"
+    vc_out_dir.mkdir(exist_ok=True)
+
+    cmd = [
+        sys.executable, str(SEED_VC_DIR / "inference.py"),
+        "--source", str(src_clean),
+        "--target", str(target_voice),
+        "--output", str(vc_out_dir),
+        "--f0-condition", "True",
+        "--auto-f0-adjust", "True" if auto_f0 else "False",
+        "--semi-tone-shift", str(int(pitch_shift)),
+        "--diffusion-steps", str(int(diffusion_steps)),
+        "--fp16", "True",
+    ]
+    res = subprocess.run(cmd, cwd=str(SEED_VC_DIR), env=env, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"Seed-VC đổi giọng hát lỗi: {(res.stderr or res.stdout)[-350:]}")
+
+    wavs = sorted(vc_out_dir.glob("*.wav"), key=lambda p: p.stat().st_mtime, reverse=True)
+    if not wavs:
+        raise RuntimeError("Seed-VC không xuất ra file âm thanh.")
+    shutil.copy2(wavs[0], out_wav)
+    shutil.rmtree(work_dir, ignore_errors=True)
+    return out_wav
+
+
+def mix_vocal_and_beat(
+    vocal_wav: Path,
+    beat_path: Path | None,
+    out_mp3: Path,
+    vocal_db: float = 1.0,
+    beat_db: float = -1.5,
+    reverb: bool = True,
+) -> Path:
+    """Mix converted Adam vocals with instrumental beat + optional studio reverb."""
+    ffmpeg_exe, env = _ffmpeg_env()
+
+    v_filters = [f"volume={vocal_db:+.1f}dB", "highpass=f=80"]
+    if reverb:
+        # Subtle warm studio vocal reverb
+        v_filters.append("aecho=0.8:0.85:45|75:0.22|0.12")
+    v_chain = ",".join(v_filters)
+
+    if beat_path is None or not beat_path.is_file():
+        cmd = [
+            ffmpeg_exe, "-y", "-i", str(vocal_wav),
+            "-af", f"{v_chain},alimiter=limit=0.95",
+            "-codec:a", "libmp3lame", "-qscale:a", "2",
+            str(out_mp3),
+        ]
+    else:
+        fc = (
+            f"[0:a]{v_chain}[v];"
+            f"[1:a]volume={beat_db:+.1f}dB[b];"
+            f"[v][b]amix=inputs=2:duration=longest:dropout_transition=2:normalize=0,"
+            f"alimiter=limit=0.95[out]"
+        )
+        cmd = [
+            ffmpeg_exe, "-y",
+            "-i", str(vocal_wav),
+            "-i", str(beat_path),
+            "-filter_complex", fc,
+            "-map", "[out]",
+            "-codec:a", "libmp3lame", "-qscale:a", "2",
+            str(out_mp3),
+        ]
+    res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"FFmpeg mix nhạc lỗi: {res.stderr[-240:]}")
+    return out_mp3

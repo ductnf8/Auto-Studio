@@ -24,6 +24,7 @@ OUTPUT_DIR = BASE_DIR / "output"
 FILE_SAVE_DIR = BASE_DIR / "fileSave"
 HISTORY_DIR = BASE_DIR / "history"
 HISTORY_META = HISTORY_DIR / "meta.json"
+SING_DIR = BASE_DIR / "singing"
 VOICES_DIR = BASE_DIR / "voices"
 VOICES_META = VOICES_DIR / "meta.json"
 PAYOS_CONFIG = BASE_DIR / "payos_config.json"
@@ -75,6 +76,7 @@ INPUT_DIR.mkdir(exist_ok=True)
 OUTPUT_DIR.mkdir(exist_ok=True)
 FILE_SAVE_DIR.mkdir(exist_ok=True)
 HISTORY_DIR.mkdir(exist_ok=True)
+SING_DIR.mkdir(exist_ok=True)
 VOICES_DIR.mkdir(exist_ok=True)
 
 ELEVENLABS_ADAM_ID = "pNInz6obpgDQGcFmaJgB"
@@ -371,6 +373,9 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
         if parsed.path.startswith("/saved-file/"):
             rel = parsed.path[len("/saved-file/"):].lstrip("/")
             return self._serve_file(FILE_SAVE_DIR / rel, FILE_SAVE_DIR)
+        if parsed.path.startswith("/sing-file/"):
+            rel = parsed.path[len("/sing-file/"):].lstrip("/")
+            return self._serve_file(SING_DIR / rel, SING_DIR)
         return super().do_GET()
 
     def do_POST(self):
@@ -662,6 +667,104 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                 if res.get("code") != "00" or not res.get("data"):
                     return self._send_json({"ok": False, "error": res.get("desc") or "Không kiểm tra được trạng thái."}, 400)
                 return self._send_json({"ok": True, "data": res["data"]})
+            except Exception as exc:
+                return self._send_json({"ok": False, "error": str(exc)}, 500)
+
+        if parsed.path == "/api/sing/separate":
+            try:
+                audio_data = payload.get("audioData", "")
+                raw_name = os.path.basename(payload.get("filename") or "song.mp3")
+                if "," in audio_data:
+                    _, b64 = audio_data.split(",", 1)
+                else:
+                    b64 = audio_data
+                if not b64:
+                    return self._send_json({"ok": False, "error": "Chưa chọn file bài hát."}, 400)
+                job_id = f"song_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+                job_dir = SING_DIR / job_id
+                job_dir.mkdir(parents=True, exist_ok=True)
+                ext = Path(raw_name).suffix.lower() or ".mp3"
+                in_path = job_dir / f"upload{ext}"
+                in_path.write_bytes(base64.b64decode(b64))
+
+                import singing_ai
+                vocal_mp3, beat_mp3 = singing_ai.separate_song(in_path, job_dir)
+                in_path.unlink(missing_ok=True)
+                return self._send_json({
+                    "ok": True,
+                    "jobId": job_id,
+                    "songName": Path(raw_name).stem,
+                    "vocalUrl": f"/sing-file/{job_id}/{vocal_mp3.name}",
+                    "beatUrl": f"/sing-file/{job_id}/{beat_mp3.name}",
+                })
+            except Exception as exc:
+                return self._send_json({"ok": False, "error": str(exc)}, 500)
+
+        if parsed.path == "/api/sing/convert":
+            try:
+                job_id = os.path.basename(payload.get("jobId") or "")
+                mode = payload.get("vocalSource", "separated")  # 'separated' or 'custom'
+                mix_beat = bool(payload.get("mixBeat", True))
+                pitch_shift = int(payload.get("pitchShift", 0))
+                auto_f0 = bool(payload.get("autoF0", True))
+                vocal_db = float(payload.get("vocalDb", 1.0))
+                beat_db = float(payload.get("beatDb", -1.5))
+                reverb = bool(payload.get("reverb", True))
+                out_name = _sanitize_filename(payload.get("outputName") or "adam_cover", fallback="adam_cover")
+
+                if job_id and (SING_DIR / job_id).is_dir():
+                    job_dir = SING_DIR / job_id
+                else:
+                    job_id = f"cover_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+                    job_dir = SING_DIR / job_id
+                    job_dir.mkdir(parents=True, exist_ok=True)
+
+                if mode == "custom":
+                    custom_data = payload.get("customVocalData", "")
+                    if "," in custom_data:
+                        _, b64 = custom_data.split(",", 1)
+                    else:
+                        b64 = custom_data
+                    if not b64:
+                        return self._send_json({"ok": False, "error": "Chưa tải file hát nháp lời chế lên."}, 400)
+                    c_ext = Path(os.path.basename(payload.get("customVocalName") or "vocal.mp3")).suffix.lower() or ".mp3"
+                    src_vocal = job_dir / f"custom_vocal{c_ext}"
+                    src_vocal.write_bytes(base64.b64decode(b64))
+                else:
+                    src_vocal = job_dir / "vocals.wav"
+                    if not src_vocal.is_file():
+                        return self._send_json({"ok": False, "error": "Hãy tách beat bài hát ở Bước 1 trước, hoặc tải file hát nháp của bạn."}, 400)
+
+                target_voice = VOICES_DIR / "adam.wav"
+                if not target_voice.is_file():
+                    return self._send_json({"ok": False, "error": "Không tìm thấy giọng mẫu adam.wav."}, 400)
+
+                import singing_ai
+                adam_vocal_wav = job_dir / "adam_vocal.wav"
+                singing_ai.convert_singing_voice(
+                    source_vocal=src_vocal,
+                    target_voice=target_voice,
+                    out_wav=adam_vocal_wav,
+                    pitch_shift=pitch_shift,
+                    auto_f0=auto_f0,
+                    diffusion_steps=25,
+                )
+
+                beat_wav = (job_dir / "beat.wav") if (mix_beat and (job_dir / "beat.wav").is_file()) else None
+                final_mp3 = job_dir / f"{out_name}.mp3"
+                singing_ai.mix_vocal_and_beat(
+                    vocal_wav=adam_vocal_wav,
+                    beat_path=beat_wav,
+                    out_mp3=final_mp3,
+                    vocal_db=vocal_db,
+                    beat_db=beat_db,
+                    reverb=reverb,
+                )
+                return self._send_json({
+                    "ok": True,
+                    "filename": final_mp3.name,
+                    "url": f"/sing-file/{job_id}/{final_mp3.name}",
+                })
             except Exception as exc:
                 return self._send_json({"ok": False, "error": str(exc)}, 500)
 

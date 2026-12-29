@@ -92,12 +92,13 @@
 
   // Top Tab Navigation (default: audio, persisted in localStorage)
   function switchTab(tabName) {
-    const valid = ["audio", "qr", "image"].includes(tabName) ? tabName : "audio";
+    const valid = ["audio", "sing", "qr", "image"].includes(tabName) ? tabName : "audio";
     document.querySelectorAll(".nav-tab").forEach((t) =>
       t.classList.toggle("active", t.dataset.tab === valid)
     );
     document.getElementById("tabImage").classList.toggle("hidden", valid !== "image");
     document.getElementById("tabAudio").classList.toggle("hidden", valid !== "audio");
+    document.getElementById("tabSing").classList.toggle("hidden", valid !== "sing");
     document.getElementById("tabQr").classList.toggle("hidden", valid !== "qr");
     document.getElementById("imageActions").classList.toggle("hidden", valid !== "image");
     document.getElementById("audioActions").classList.toggle("hidden", valid === "image");
@@ -2183,6 +2184,169 @@
     a.href = lastQrData.qrImage;
     a.download = `QR_${lastQrData.orderCode || "payos"}.png`;
     a.click();
+  });
+
+  // ===== AI SINGING / COVER (DEMUCS + SEED-VC) =====
+  const singSongInput = document.getElementById("singSongInput");
+  const singSongLabel = document.getElementById("singSongLabel");
+  const btnSeparateSong = document.getElementById("btnSeparateSong");
+  const singStemsBox = document.getElementById("singStemsBox");
+  const singBeatPlayer = document.getElementById("singBeatPlayer");
+  const singVocalPlayer = document.getElementById("singVocalPlayer");
+  const singBeatDownload = document.getElementById("singBeatDownload");
+  const singVocalDownload = document.getElementById("singVocalDownload");
+  const singCustomVocalBox = document.getElementById("singCustomVocalBox");
+  const singCustomVocalInput = document.getElementById("singCustomVocalInput");
+  const singCustomVocalLabel = document.getElementById("singCustomVocalLabel");
+  const singPitchEl = document.getElementById("singPitch");
+  const singPitchValEl = document.getElementById("singPitchVal");
+  const singVocalDbEl = document.getElementById("singVocalDb");
+  const singVocalDbValEl = document.getElementById("singVocalDbVal");
+  const singBeatDbEl = document.getElementById("singBeatDb");
+  const singBeatDbValEl = document.getElementById("singBeatDbVal");
+  const btnConvertSing = document.getElementById("btnConvertSing");
+  const singResultBox = document.getElementById("singResultBox");
+  const singResultPlayer = document.getElementById("singResultPlayer");
+  const singResultDownload = document.getElementById("singResultDownload");
+
+  let singSongFile = null;
+  let singCustomVocalFile = null;
+  let singJobId = null;
+  let singVocalSource = "separated";
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
+  }
+
+  singSongInput.addEventListener("change", (e) => {
+    if (e.target.files && e.target.files[0]) {
+      singSongFile = e.target.files[0];
+      singSongLabel.textContent = singSongFile.name;
+      document.getElementById("singOutputName").value = `${singSongFile.name.replace(/\.[^.]+$/, "")}_adam`;
+    }
+  });
+
+  singCustomVocalInput.addEventListener("change", (e) => {
+    if (e.target.files && e.target.files[0]) {
+      singCustomVocalFile = e.target.files[0];
+      singCustomVocalLabel.textContent = singCustomVocalFile.name;
+    }
+  });
+
+  document.querySelectorAll("#singSourceSeg .seg-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#singSourceSeg .seg-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      singVocalSource = b.dataset.singSrc;
+      singCustomVocalBox.classList.toggle("hidden", singVocalSource !== "custom");
+    })
+  );
+
+  singPitchEl.addEventListener("input", () => {
+    const v = Number(singPitchEl.value);
+    singPitchValEl.textContent = `${v > 0 ? "+" : ""}${v}`;
+  });
+  singVocalDbEl.addEventListener("input", () => {
+    const v = Number(singVocalDbEl.value);
+    singVocalDbValEl.textContent = `${v > 0 ? "+" : ""}${v} dB`;
+  });
+  singBeatDbEl.addEventListener("input", () => {
+    const v = Number(singBeatDbEl.value);
+    singBeatDbValEl.textContent = `${v > 0 ? "+" : ""}${v} dB`;
+  });
+
+  btnSeparateSong.addEventListener("click", async () => {
+    if (!singSongFile) {
+      showToast("Chọn file MP3/WAV bài hát gốc trước");
+      return;
+    }
+    btnSeparateSong.disabled = true;
+    btnSeparateSong.textContent = "Đang tách Beat (GPU)...";
+    try {
+      const audioData = await readFileAsDataUrl(singSongFile);
+      const res = await fetch("/api/sing/separate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: singSongFile.name, audioData }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(`Lỗi tách beat: ${data.error}`);
+      } else {
+        singJobId = data.jobId;
+        singBeatPlayer.src = `${data.beatUrl}?t=${Date.now()}`;
+        singVocalPlayer.src = `${data.vocalUrl}?t=${Date.now()}`;
+        singBeatDownload.href = data.beatUrl;
+        singBeatDownload.download = `${data.songName}_beat.mp3`;
+        singVocalDownload.href = data.vocalUrl;
+        singVocalDownload.download = `${data.songName}_vocal.mp3`;
+        singStemsBox.classList.remove("hidden");
+        showToast("Đã tách xong Beat & Giọng ca sĩ!");
+      }
+    } catch (_) {
+      showToast("Lỗi kết nối khi tách beat");
+    } finally {
+      btnSeparateSong.disabled = false;
+      btnSeparateSong.innerHTML = `<i data-lucide="scissors" class="w-4 h-4 text-cyan-400"></i><span>Tách Beat &amp; Giọng</span>`;
+      if (window.lucide) lucide.createIcons();
+    }
+  });
+
+  btnConvertSing.addEventListener("click", async () => {
+    if (singVocalSource === "separated" && !singJobId) {
+      showToast("Hãy tách Beat ở Bước 1 trước, hoặc chuyển sang tải file hát nháp");
+      return;
+    }
+    if (singVocalSource === "custom" && !singCustomVocalFile) {
+      showToast("Hãy chọn file hát nháp lời chế của bạn trước");
+      return;
+    }
+    btnConvertSing.disabled = true;
+    btnConvertSing.textContent = "Đang đổi giọng Adam (GPU)...";
+    try {
+      const body = {
+        jobId: singJobId || "",
+        vocalSource: singVocalSource,
+        pitchShift: Number(singPitchEl.value),
+        autoF0: document.getElementById("singAutoF0").checked,
+        mixBeat: document.getElementById("singMixBeat").checked,
+        vocalDb: Number(singVocalDbEl.value),
+        beatDb: Number(singBeatDbEl.value),
+        reverb: document.getElementById("singReverb").checked,
+        outputName: document.getElementById("singOutputName").value.trim() || "adam_cover",
+      };
+      if (singVocalSource === "custom") {
+        body.customVocalData = await readFileAsDataUrl(singCustomVocalFile);
+        body.customVocalName = singCustomVocalFile.name;
+      }
+      const res = await fetch("/api/sing/convert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(`Lỗi đổi giọng hát: ${data.error}`);
+      } else {
+        singResultPlayer.src = `${data.url}?t=${Date.now()}`;
+        singResultDownload.href = data.url;
+        singResultDownload.download = data.filename;
+        singResultBox.classList.remove("hidden");
+        singResultPlayer.play().catch(() => {});
+        showToast(`Hoàn tất: ${data.filename}`);
+      }
+    } catch (_) {
+      showToast("Lỗi kết nối khi đổi giọng hát");
+    } finally {
+      btnConvertSing.disabled = false;
+      btnConvertSing.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i><span>Tạo bài hát giọng Adam</span>`;
+      if (window.lucide) lucide.createIcons();
+    }
   });
 
   // Init

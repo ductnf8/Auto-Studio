@@ -55,6 +55,11 @@
         <span>Giọng AI</span>
       </button>
       <button class="nav-tab flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-medium transition-all"
+        data-tab="sing">
+        <i data-lucide="music" class="w-3.5 h-3.5"></i>
+        <span>AI Hát</span>
+      </button>
+      <button class="nav-tab flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-medium transition-all"
         data-tab="qr">
         <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
         <span>Tạo QR</span>
@@ -495,6 +500,144 @@
             </div>
           </section>
       </main>
+
+  <!-- TAB 4: AI SINGING / COVER STUDIO (Demucs + Seed-VC Local GPU) -->
+  <main class="hidden flex-1 flex-col px-20 py-5 gap-4 overflow-y-auto canvas-stage" id="tabSing">
+    <div class="w-full bg-studio-panel border border-white/[0.08] rounded-2xl grid grid-cols-2 overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+
+      <!-- Step 1: Separate Beat & Vocal from Original Song -->
+      <section class="p-6 flex flex-col gap-4 border-r border-white/[0.07]">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-white">1. Tách Beat &amp; Giọng bài hát gốc</span>
+            <span class="info-btn" data-tip="Tải bài MP3 gốc (VD: Lệ Lưu Ly) để AI tự tách riêng nhạc nền (Beat) và giọng ca sĩ bằng Demucs trên RTX 4060.">
+              <i data-lucide="info" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+          <span class="text-[11px] text-zinc-500">Demucs GPU</span>
+        </div>
+
+        <label id="singSongDrop" class="dropzone group flex flex-col items-center justify-center gap-1.5 h-24 rounded-xl border border-dashed border-white/15 bg-studio-card/60 hover:bg-studio-hover hover:border-white/30 cursor-pointer transition-all">
+          <input type="file" id="singSongInput" accept="audio/*" hidden />
+          <i data-lucide="music" class="w-5 h-5 text-cyan-400"></i>
+          <span id="singSongLabel" class="text-xs text-zinc-300">Chọn file MP3 / WAV bài hát gốc</span>
+        </label>
+
+        <button id="btnSeparateSong" class="btn-secondary w-full justify-center py-2.5">
+          <i data-lucide="scissors" class="w-4 h-4 text-cyan-400"></i>
+          <span>Tách Beat &amp; Giọng</span>
+        </button>
+
+        <div id="singStemsBox" class="hidden space-y-3 pt-1">
+          <div class="p-3 rounded-xl bg-zinc-950 border border-white/[0.07] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-cyan-300">Beat không lời (Nhạc nền)</span>
+              <a id="singBeatDownload" class="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300" download="beat.mp3">Tải Beat</a>
+            </div>
+            <audio id="singBeatPlayer" controls class="w-full h-9"></audio>
+          </div>
+          <div class="p-3 rounded-xl bg-zinc-950 border border-white/[0.07] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-zinc-300">Giọng ca sĩ gốc</span>
+              <a id="singVocalDownload" class="text-[11px] font-semibold text-zinc-400 hover:text-white" download="vocals.mp3">Tải Giọng</a>
+            </div>
+            <audio id="singVocalPlayer" controls class="w-full h-9"></audio>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 2: Convert Singing Voice to Adam & Mix -->
+      <section class="p-6 flex flex-col gap-4 bg-studio-bg/40">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-white">2. Đổi giọng hát sang Adam &amp; Mix</span>
+            <span class="info-btn tip-right" data-tip="Cover nguyên lời: dùng giọng ca sĩ vừa tách. Nhạc chế lời mới: tải file bạn tự hát nháp lời chế lên để đổi sang giọng Adam và ghép vào Beat.">
+              <i data-lucide="info" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+          <span class="text-[11px] text-zinc-500">Seed-VC 44kHz</span>
+        </div>
+
+        <div class="space-y-2">
+          <span class="label-xs">Nguồn giọng hát</span>
+          <div class="seg-group grid-cols-2" id="singSourceSeg">
+            <button class="seg-btn active py-2" data-sing-src="separated">Giọng vừa tách (Cover)</button>
+            <button class="seg-btn py-2" data-sing-src="custom">File hát nháp (Lời chế)</button>
+          </div>
+        </div>
+
+        <label id="singCustomVocalBox" class="hidden flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-dashed border-cyan-400/35 bg-cyan-500/10 hover:bg-cyan-500/15 cursor-pointer text-xs text-cyan-200 transition-colors">
+          <input type="file" id="singCustomVocalInput" accept="audio/*" hidden />
+          <i data-lucide="mic" class="w-4 h-4"></i>
+          <span id="singCustomVocalLabel">Chọn file hát nháp lời chế của bạn (MP3/WAV/M4A)</span>
+        </label>
+
+        <!-- Pitch shift -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="label-xs">Tông giọng (Semitone)</span>
+            <span id="singPitchVal" class="text-xs font-semibold text-white tabular-nums">0</span>
+          </div>
+          <div class="stepper-row">
+            <button type="button" class="step-btn" data-step-target="singPitch" data-step="-1">−</button>
+            <input type="range" id="singPitch" min="-12" max="12" step="1" value="0" />
+            <button type="button" class="step-btn" data-step-target="singPitch" data-step="1">+</button>
+          </div>
+        </div>
+
+        <!-- Mix volumes -->
+        <div class="grid grid-cols-2 gap-4">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-zinc-400">Âm lượng Giọng</span>
+              <span id="singVocalDbVal" class="text-zinc-200 tabular-nums">+1 dB</span>
+            </div>
+            <input type="range" id="singVocalDb" min="-8" max="8" step="1" value="1" />
+          </div>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-zinc-400">Âm lượng Beat</span>
+              <span id="singBeatDbVal" class="text-zinc-200 tabular-nums">-2 dB</span>
+            </div>
+            <input type="range" id="singBeatDb" min="-10" max="6" step="1" value="-2" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-5 text-xs text-zinc-300">
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" id="singAutoF0" checked class="w-4 h-4 rounded accent-emerald-500" />
+            <span>Tự khớp tông Adam</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" id="singMixBeat" checked class="w-4 h-4 rounded accent-emerald-500" />
+            <span>Ghép với Beat</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" id="singReverb" checked class="w-4 h-4 rounded accent-emerald-500" />
+            <span>Vang phòng thu</span>
+          </label>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <span class="text-xs text-zinc-400 shrink-0">Tên bài xuất:</span>
+          <input type="text" id="singOutputName" class="field" value="adam_cover" placeholder="ten_bai_hat" />
+        </div>
+
+        <button id="btnConvertSing" class="btn-white w-full justify-center py-2.5 text-[13px] mt-auto">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>Tạo bài hát giọng Adam</span>
+        </button>
+
+        <div id="singResultBox" class="hidden flex items-center gap-3 p-3 rounded-xl bg-zinc-950 border border-white/[0.08]">
+          <audio id="singResultPlayer" controls class="flex-1 h-9"></audio>
+          <a id="singResultDownload" class="inline-flex items-center gap-2 py-2 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold transition-colors" download>
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Tải MP3</span>
+          </a>
+        </div>
+      </section>
+    </div>
+  </main>
 
   <!-- TAB 3: PAYOS QR & VA GENERATOR -->
   <main class="hidden flex-1 items-center justify-center p-5 overflow-y-auto canvas-stage" id="tabQr">

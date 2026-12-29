@@ -3,6 +3,8 @@ models/
 output/
 fileSave/
 history/
+singing/
+seed_vc/
 input/
 __pycache__/
 *.pyc
