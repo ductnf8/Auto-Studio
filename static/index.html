@@ -438,8 +438,14 @@
           </div>
         </div>
 
-        <!-- Save History Checkbox + Generate Button -->
+        <!-- Save History Checkbox + Edit Banner + Generate Button -->
         <div class="mt-auto pt-2 space-y-3">
+          <div id="editingBanner"
+            class="hidden flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/30 text-xs text-amber-300">
+            <span id="editingBannerLabel" class="truncate font-medium">Đang sửa frame...</span>
+            <button type="button" id="btnCancelEdit"
+              class="text-[11px] font-semibold text-zinc-200 hover:text-white shrink-0">Hủy</button>
+          </div>
           <label class="flex items-center gap-2.5 cursor-pointer select-none text-xs text-zinc-300 hover:text-white">
             <input type="checkbox" id="chkSaveHistory" checked
               class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
@@ -456,30 +462,6 @@
         </div>
       </aside>
     </div>
-
-            <!-- Save History Checkbox + Edit Banner + Generate Button -->
-            <div class="mt-auto pt-2 space-y-3">
-              <div id="editingBanner" class="hidden flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/30 text-xs text-amber-300">
-                <span id="editingBannerLabel" class="truncate font-medium">Đang sửa frame...</span>
-                <button type="button" id="btnCancelEdit" class="text-[11px] font-semibold text-zinc-200 hover:text-white shrink-0">Hủy</button>
-              </div>
-              <label
-                class="flex items-center gap-2.5 cursor-pointer select-none text-xs text-zinc-300 hover:text-white">
-                <input type="checkbox" id="chkSaveHistory" checked
-                  class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
-                <span>Lưu vào lịch sử</span>
-                <span class="info-btn tip-right ml-auto"
-                  data-tip="Khi tích chọn, giọng tạo ra sẽ lưu vào cây Lịch sử bên dưới (theo Ngày → Video → Frame).">
-                  <i data-lucide="info" class="w-3.5 h-3.5"></i>
-                </span>
-              </label>
-              <button id="btnGenAudio" class="btn-white w-full justify-center py-2.5 text-[13px]">
-                <i data-lucide="play" class="w-4 h-4 fill-current"></i>
-                <span>Tạo giọng nói</span>
-              </button>
-            </div>
-          </aside>
-        </div>
 
         <!-- MULTI-LEVEL HISTORY TREE PANEL (Date -> Video Folder -> Frames) -->
           <section
