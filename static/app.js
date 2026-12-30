@@ -2201,8 +2201,22 @@
   const t2sRefStrengthRow = document.getElementById("t2sRefStrengthRow");
   const t2sRefStrengthEl = document.getElementById("t2sRefStrength");
   const t2sRefStrengthValEl = document.getElementById("t2sRefStrengthVal");
+  const songDurationBox = document.getElementById("songDurationBox");
+  const songAutoDurNote = document.getElementById("songAutoDurNote");
+  const chkSingSaveHistory = document.getElementById("chkSingSaveHistory");
+  const singHistoryListEl = document.getElementById("singHistoryList");
+  const singHistoryCountEl = document.getElementById("singHistoryCount");
+  const btnSingHistDeleteSel = document.getElementById("btnSingHistDeleteSel");
+  const btnSingHistSaveFolder = document.getElementById("btnSingHistSaveFolder");
+  const btnSingHistDownloadSel = document.getElementById("btnSingHistDownloadSel");
+  const btnSingHistDownloadLabel = document.getElementById("btnSingHistDownloadLabel");
+
   let songDurationSec = 30;
+  let songVoiceMode = "adam";
   let t2sRefAudioFile = null;
+  let singHistoryItems = [];
+  const selectedSingIds = new Set();
+  const collapsedSingDates = new Set();
 
   t2sRefAudioInput.addEventListener("change", (e) => {
     if (e.target.files && e.target.files[0]) {
@@ -2210,6 +2224,8 @@
       t2sRefAudioLabel.textContent = t2sRefAudioFile.name;
       btnClearT2sRef.classList.remove("hidden");
       t2sRefStrengthRow.classList.remove("hidden");
+      songDurationBox.classList.add("hidden");
+      songAutoDurNote.classList.remove("hidden");
     }
   });
 
@@ -2219,6 +2235,225 @@
     t2sRefAudioLabel.textContent = "Chọn MP3 / MP4 nhạc gốc (tùy chọn)";
     btnClearT2sRef.classList.add("hidden");
     t2sRefStrengthRow.classList.add("hidden");
+    songDurationBox.classList.remove("hidden");
+    songAutoDurNote.classList.add("hidden");
+  });
+
+  document.querySelectorAll("#songVoiceSeg .seg-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#songVoiceSeg .seg-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      songVoiceMode = b.dataset.songVoice;
+    })
+  );
+
+  function updateSingBulkBar() {
+    const c = selectedSingIds.size;
+    btnSingHistDeleteSel.classList.toggle("hidden", c === 0);
+    btnSingHistSaveFolder.classList.toggle("hidden", c === 0);
+    btnSingHistDownloadSel.classList.toggle("hidden", c === 0);
+    btnSingHistDownloadLabel.textContent = c > 1 ? `Tải ${c} bài (ZIP)` : `Tải MP3 đã chọn`;
+  }
+
+  function renderSingHistory() {
+    singHistoryCountEl.textContent = `(${singHistoryItems.length})`;
+    if (singHistoryItems.length === 0) {
+      singHistoryListEl.innerHTML = `<div class="py-5 text-center text-xs text-zinc-500">Chưa có bài hát nào trong lịch sử.</div>`;
+      selectedSingIds.clear();
+      updateSingBulkBar();
+      return;
+    }
+
+    const byDate = new Map();
+    for (const it of singHistoryItems) {
+      const d = it.dateLabel || getSessionDateLabel();
+      if (!byDate.has(d)) byDate.set(d, []);
+      byDate.get(d).push(it);
+    }
+
+    let html = "";
+    for (const [dLabel, arr] of byDate.entries()) {
+      const key = `sd:${dLabel}`;
+      const collapsed = collapsedSingDates.has(key) ? "collapsed" : "";
+      const ids = arr.map((x) => x.id);
+      const allChecked = ids.length > 0 && ids.every((id) => selectedSingIds.has(id));
+
+      const rows = arr
+        .map((it, idx) => {
+          const chk = selectedSingIds.has(it.id) ? "checked" : "";
+          const zebra = idx % 2 === 0 ? "bg-white/[0.03]" : "bg-transparent";
+          return `
+          <div class="pl-3 pr-2 py-2 flex items-center gap-2.5 ${zebra} hover:bg-white/[0.06] rounded-lg transition-colors">
+            <input type="checkbox" class="sing-chk w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer shrink-0" data-id="${escapeHtml(it.id)}" ${chk} />
+            <button type="button" class="sing-play w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-white grid place-items-center shrink-0" data-url="${escapeHtml(it.url)}" data-name="${escapeHtml(it.displayName)}" title="Nghe thử">
+              <i data-lucide="play" class="w-3 h-3 fill-current"></i>
+            </button>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-medium text-zinc-100 truncate">${escapeHtml(it.displayName)}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.07] text-zinc-400 shrink-0">${escapeHtml(it.voiceLabel || "AI")}</span>
+              </div>
+              <p class="text-[11px] text-zinc-500 truncate">${escapeHtml(it.preview || "")}</p>
+            </div>
+            <a href="${escapeHtml(it.url)}" download="${escapeHtml(it.displayName)}" class="inline-flex items-center gap-1 py-1 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-zinc-950 text-[11px] font-semibold transition-colors shrink-0">
+              <i data-lucide="download" class="w-3 h-3"></i>
+              <span>Tải MP3</span>
+            </a>
+            <button type="button" class="sing-del p-1 text-zinc-500 hover:text-rose-400 shrink-0" data-id="${escapeHtml(it.id)}" data-name="${escapeHtml(it.displayName)}" title="Xóa bài">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>`;
+        })
+        .join("");
+
+      html += `
+      <div class="tree-node ${collapsed} rounded-xl bg-studio-bg/60 border border-white/[0.07] p-2.5" data-sing-key="${escapeHtml(key)}">
+        <div class="tree-header sing-tree-hdr px-2 py-1.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-white/[0.02] rounded-lg">
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="chevron-down" class="tree-chevron w-3.5 h-3.5 text-zinc-400"></i>
+            <input type="checkbox" class="sing-grp-chk w-4 h-4 rounded accent-emerald-500 cursor-pointer" data-ids="${escapeHtml(ids.join(","))}" ${allChecked ? "checked" : ""} />
+            <i data-lucide="calendar" class="w-4 h-4 text-amber-400"></i>
+            <span class="text-xs font-bold text-white">Ngày ${escapeHtml(dLabel)}</span>
+            <span class="text-[11px] text-zinc-500">(${arr.length} bài)</span>
+          </div>
+        </div>
+        <div class="tree-body">
+          <div class="tree-body-inner">
+            <div class="ml-5 pl-3 pt-1.5 border-l border-white/10 space-y-0.5">${rows}</div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    singHistoryListEl.innerHTML = html;
+    if (window.lucide) lucide.createIcons();
+
+    singHistoryListEl.querySelectorAll(".sing-tree-hdr").forEach((hdr) => {
+      hdr.addEventListener("click", () => {
+        const node = hdr.closest(".tree-node");
+        if (!node) return;
+        const k = node.dataset.singKey;
+        if (node.classList.toggle("collapsed")) collapsedSingDates.add(k);
+        else collapsedSingDates.delete(k);
+      });
+    });
+
+    singHistoryListEl.querySelectorAll(".sing-grp-chk").forEach((chk) => {
+      chk.addEventListener("click", (e) => e.stopPropagation());
+      chk.addEventListener("change", () => {
+        (chk.dataset.ids || "").split(",").filter(Boolean).forEach((id) => {
+          if (chk.checked) selectedSingIds.add(id);
+          else selectedSingIds.delete(id);
+        });
+        renderSingHistory();
+      });
+    });
+
+    singHistoryListEl.querySelectorAll(".sing-chk").forEach((chk) => {
+      chk.addEventListener("change", () => {
+        if (chk.checked) selectedSingIds.add(chk.dataset.id);
+        else selectedSingIds.delete(chk.dataset.id);
+        renderSingHistory();
+      });
+    });
+
+    singHistoryListEl.querySelectorAll(".sing-play").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        t2sPlayer.src = `${btn.dataset.url}?t=${Date.now()}`;
+        t2sDownload.href = btn.dataset.url;
+        t2sDownload.download = btn.dataset.name;
+        t2sResultBox.classList.remove("hidden");
+        t2sPlayer.play().catch(() => {});
+      });
+    });
+
+    singHistoryListEl.querySelectorAll(".sing-del").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const ok = await askConfirm("Xóa bài hát?", `Bạn có chắc chắn muốn xóa "${btn.dataset.name}" khỏi lịch sử?`);
+        if (!ok) return;
+        selectedSingIds.delete(btn.dataset.id);
+        const res = await fetch("/api/sing/history/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: [btn.dataset.id] }),
+        });
+        const d = await res.json();
+        if (d.ok) {
+          singHistoryItems = d.items || [];
+          renderSingHistory();
+        }
+      });
+    });
+
+    updateSingBulkBar();
+  }
+
+  async function loadSingHistory() {
+    try {
+      const res = await fetch("/api/sing/history");
+      const d = await res.json();
+      singHistoryItems = d.items || [];
+      renderSingHistory();
+    } catch (_) {}
+  }
+
+  btnSingHistDeleteSel.addEventListener("click", async () => {
+    const ids = Array.from(selectedSingIds);
+    if (!ids.length) return;
+    const ok = await askConfirm(`Xóa ${ids.length} bài hát?`, `Toàn bộ ${ids.length} bài hát đã chọn sẽ bị xóa khỏi lịch sử.`);
+    if (!ok) return;
+    const res = await fetch("/api/sing/history/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+    const d = await res.json();
+    if (d.ok) {
+      selectedSingIds.clear();
+      singHistoryItems = d.items || [];
+      renderSingHistory();
+    }
+  });
+
+  btnSingHistSaveFolder.addEventListener("click", async () => {
+    const ids = Array.from(selectedSingIds);
+    if (!ids.length) return;
+    const res = await fetch("/api/sing/history/save-to-folder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+    const d = await res.json();
+    if (d.ok) showToast(`Đã lưu ${d.files.length} bài vào fileSave/${d.folder}`);
+    else showToast(`Lỗi: ${d.error}`);
+  });
+
+  btnSingHistDownloadSel.addEventListener("click", async () => {
+    const ids = Array.from(selectedSingIds);
+    if (!ids.length) return;
+    if (ids.length === 1) {
+      const it = singHistoryItems.find((x) => x.id === ids[0]);
+      if (it) {
+        const a = document.createElement("a");
+        a.href = it.url;
+        a.download = it.displayName;
+        a.click();
+      }
+      return;
+    }
+    const res = await fetch("/api/sing/history/download-zip", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+    if (!res.ok) return showToast("Lỗi nén ZIP");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `songs_${ids.length}_files.zip`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
   });
 
   t2sRefStrengthEl.addEventListener("input", () => {
@@ -2273,15 +2508,18 @@
       showToast("Nhập lời bài hát trước");
       return;
     }
-    const toAdam = document.getElementById("songConvertAdam").checked;
     btnGenSongFromText.disabled = true;
-    btnGenSongFromText.textContent = toAdam ? "Đang sáng tác & đổi giọng Adam..." : "Đang sáng tác bài hát (GPU)...";
+    btnGenSongFromText.textContent =
+      songVoiceMode === "original"
+        ? "Đang sáng tác bài hát (GPU)..."
+        : `Đang tạo & đổi giọng ${songVoiceMode === "google" ? "Chị Google" : "Adam"}...`;
     try {
       const body = {
         lyrics,
         stylePrompt: songStylePromptEl.value.trim(),
         duration: songDurationSec,
-        convertToAdam: toAdam,
+        voiceMode: songVoiceMode,
+        saveHistory: chkSingSaveHistory.checked,
         refStrength: Number(t2sRefStrengthEl.value) / 100,
         outputName: document.getElementById("t2sOutputName").value.trim() || "bai_hat_ai",
       };
@@ -2303,6 +2541,7 @@
         t2sDownload.download = data.filename;
         t2sResultBox.classList.remove("hidden");
         t2sPlayer.play().catch(() => {});
+        if (data.savedToHistory) await loadSingHistory();
         showToast(`Đã tạo bài hát: ${data.filename}`);
       }
     } catch (_) {
@@ -2481,6 +2720,7 @@
   restoreDraftInputs();
   initPayosInputs();
   loadHistory();
+  loadSingHistory();
   renderCustomRules();
   renderMaskList();
   scanPolicy();

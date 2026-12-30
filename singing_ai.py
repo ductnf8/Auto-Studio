@@ -168,21 +168,42 @@ def mix_vocal_and_beat(
     return out_mp3
 
 
+def get_target_voice_path(voice_mode: str) -> Path | None:
+    """Return reference voice WAV path for 'adam' or 'google' (auto-creates google.wav once)."""
+    mode = (voice_mode or "original").lower()
+    if mode == "original":
+        return None
+    if mode == "google":
+        g_wav = VOICES_DIR / "google.wav"
+        if not g_wav.is_file():
+            from gtts import gTTS
+            tmp_mp3 = VOICES_DIR / "_google_tmp.mp3"
+            gTTS(
+                text="Xin chào mọi người, hôm nay trời rất đẹp và mình sẽ hát tặng các bạn một bài hát thật hay nhé.",
+                lang="vi",
+            ).save(str(tmp_mp3))
+            _to_wav(tmp_mp3, g_wav, sr=24000, channels=1)
+            tmp_mp3.unlink(missing_ok=True)
+        return g_wav
+    adam_wav = VOICES_DIR / "adam.wav"
+    return adam_wav if adam_wav.is_file() else None
+
+
 def generate_song_from_text(
     lyrics: str,
     style_prompt: str,
     job_dir: Path,
     out_mp3: Path,
     duration: float = 30.0,
-    steps: int = 27,
-    convert_to_adam: bool = False,
+    steps: int = 30,
+    voice_mode: str = "adam",
     pitch_shift: int = 0,
     ref_audio_path: Path | None = None,
     ref_strength: float = 0.55,
 ) -> Path:
     """Generate a full song (melody + singing + beat) locally using ACE-Step on RTX GPU,
-    optionally conditioned on an uploaded MP3/MP4 reference song's melody/beat (audio2audio),
-    and optionally convert the singing voice to Adam via Demucs + Seed-VC."""
+    using FlowEdit when a reference MP3/MP4 song is provided,
+    and optionally convert the singing voice to Adam or Google via Demucs + Seed-VC."""
     job_dir.mkdir(parents=True, exist_ok=True)
     raw_wav = job_dir / "acestep_raw.wav"
     _, env = _ffmpeg_env()
@@ -208,28 +229,23 @@ def generate_song_from_text(
     if res.returncode != 0 or not raw_wav.is_file():
         raise RuntimeError(f"ACE-Step tạo bài hát lỗi: {(res.stderr or res.stdout)[-400:]}")
 
-    if not convert_to_adam:
-        _to_mp3(raw_wav, out_mp3)
-        return out_mp3
-
-    # Optional 1-click Adam voice conversion on the generated song
-    target_voice = VOICES_DIR / "adam.wav"
-    if not target_voice.is_file():
+    target_voice = get_target_voice_path(voice_mode)
+    if target_voice is None:
         _to_mp3(raw_wav, out_mp3)
         return out_mp3
 
     separate_song(raw_wav, job_dir)
-    adam_vocal = job_dir / "adam_vocal.wav"
+    converted_vocal = job_dir / "converted_vocal.wav"
     convert_singing_voice(
         source_vocal=job_dir / "vocals.wav",
         target_voice=target_voice,
-        out_wav=adam_vocal,
+        out_wav=converted_vocal,
         pitch_shift=pitch_shift,
         auto_f0=True,
         diffusion_steps=25,
     )
     mix_vocal_and_beat(
-        vocal_wav=adam_vocal,
+        vocal_wav=converted_vocal,
         beat_path=job_dir / "beat.wav",
         out_mp3=out_mp3,
         vocal_db=1.0,

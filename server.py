@@ -25,6 +25,7 @@ FILE_SAVE_DIR = BASE_DIR / "fileSave"
 HISTORY_DIR = BASE_DIR / "history"
 HISTORY_META = HISTORY_DIR / "meta.json"
 SING_DIR = BASE_DIR / "singing"
+SING_HISTORY_META = SING_DIR / "history.json"
 VOICES_DIR = BASE_DIR / "voices"
 VOICES_META = VOICES_DIR / "meta.json"
 PAYOS_CONFIG = BASE_DIR / "payos_config.json"
@@ -70,6 +71,20 @@ def _renumber_video_group(items: list, date_label: str, video_group: str):
 
 def _save_history(items: list):
     HISTORY_META.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _load_sing_history():
+    if SING_HISTORY_META.is_file():
+        try:
+            items = json.loads(SING_HISTORY_META.read_text(encoding="utf-8"))
+            return [it for it in items if (SING_DIR / it.get("relPath", "")).is_file()]
+        except Exception:
+            return []
+    return []
+
+
+def _save_sing_history(items: list):
+    SING_HISTORY_META.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 INPUT_DIR.mkdir(exist_ok=True)
@@ -367,6 +382,8 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
             return self._serve_file(OUTPUT_DIR / filename, OUTPUT_DIR)
         if parsed.path == "/api/history":
             return self._send_json({"items": _load_history()})
+        if parsed.path == "/api/sing/history":
+            return self._send_json({"items": _load_sing_history()})
         if parsed.path.startswith("/history-file/"):
             filename = os.path.basename(parsed.path[len("/history-file/"):])
             return self._serve_file(HISTORY_DIR / filename, HISTORY_DIR)
@@ -677,10 +694,11 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                     return self._send_json({"ok": False, "error": "Vui lòng nhập lời bài hát."}, 400)
                 style_prompt = (payload.get("stylePrompt") or "vietnamese pop, male vocal, emotional, melodic").strip()
                 duration = max(10.0, min(90.0, float(payload.get("duration", 30))))
-                convert_to_adam = bool(payload.get("convertToAdam", False))
+                voice_mode = (payload.get("voiceMode") or "adam").strip().lower()
                 pitch_shift = int(payload.get("pitchShift", 0))
-                ref_strength = max(0.15, min(0.90, float(payload.get("refStrength", 0.55))))
-                out_name = _sanitize_filename(payload.get("outputName") or "ai_song", fallback="ai_song")
+                ref_strength = max(0.20, min(0.85, float(payload.get("refStrength", 0.55))))
+                out_name = _sanitize_filename(payload.get("outputName") or "bai_hat_ai", fallback="bai_hat_ai")
+                save_history = bool(payload.get("saveHistory", True))
 
                 job_id = f"songgen_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
                 job_dir = SING_DIR / job_id
@@ -704,17 +722,101 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                     job_dir=job_dir,
                     out_mp3=final_mp3,
                     duration=duration,
-                    steps=27,
-                    convert_to_adam=convert_to_adam,
+                    steps=30,
+                    voice_mode=voice_mode,
                     pitch_shift=pitch_shift,
                     ref_audio_path=ref_audio_path,
                     ref_strength=ref_strength,
                 )
+                rel_path = f"{job_id}/{final_mp3.name}"
+                rel_url = f"/sing-file/{rel_path}"
+
+                if save_history:
+                    now = datetime.now()
+                    target_date = (now + timedelta(days=1)) if now.hour >= 18 else now
+                    voice_label = {"adam": "Adam", "google": "Chị Google", "original": "AI Gốc"}.get(voice_mode, "Adam")
+                    s_items = _load_sing_history()
+                    s_items.insert(0, {
+                        "id": job_id,
+                        "relPath": rel_path,
+                        "displayName": final_mp3.name,
+                        "baseName": out_name,
+                        "voiceLabel": voice_label,
+                        "preview": lyrics[:90].replace("\n", " "),
+                        "dateLabel": target_date.strftime("%d/%m/%Y"),
+                        "url": rel_url,
+                    })
+                    _save_sing_history(s_items[:100])
+
                 return self._send_json({
                     "ok": True,
+                    "savedToHistory": save_history,
                     "filename": final_mp3.name,
-                    "url": f"/sing-file/{job_id}/{final_mp3.name}",
+                    "url": rel_url,
                 })
+            except Exception as exc:
+                return self._send_json({"ok": False, "error": str(exc)}, 500)
+
+        if parsed.path == "/api/sing/history/delete":
+            try:
+                ids = set(payload.get("ids") or [])
+                items = _load_sing_history()
+                kept = []
+                for it in items:
+                    if it.get("id") in ids:
+                        p = SING_DIR / it.get("relPath", "")
+                        if p.is_file():
+                            p.unlink(missing_ok=True)
+                    else:
+                        kept.append(it)
+                _save_sing_history(kept)
+                return self._send_json({"ok": True, "items": kept})
+            except Exception as exc:
+                return self._send_json({"ok": False, "error": str(exc)}, 500)
+
+        if parsed.path == "/api/sing/history/save-to-folder":
+            try:
+                ids = set(payload.get("ids") or [])
+                items = _load_sing_history()
+                session_dir = _get_session_folder()
+                saved = []
+                for it in items:
+                    if it.get("id") in ids:
+                        src = SING_DIR / it.get("relPath", "")
+                        if src.is_file():
+                            dst = _resolve_unique_path(session_dir, it.get("baseName", "song"), ".mp3")
+                            shutil.copy2(src, dst)
+                            saved.append(dst.name)
+                return self._send_json({"ok": True, "folder": session_dir.name, "files": saved})
+            except Exception as exc:
+                return self._send_json({"ok": False, "error": str(exc)}, 500)
+
+        if parsed.path == "/api/sing/history/download-zip":
+            try:
+                ids = set(payload.get("ids") or [])
+                items = [it for it in _load_sing_history() if it.get("id") in ids]
+                if not items:
+                    return self._send_json({"ok": False, "error": "Chưa chọn file nào."}, 400)
+                buf = io.BytesIO()
+                used = {}
+                with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for it in items:
+                        src = SING_DIR / it.get("relPath", "")
+                        if not src.is_file():
+                            continue
+                        base = _sanitize_filename(it.get("baseName") or "song", fallback="song")
+                        cnt = used.get(base, 0) + 1
+                        used[base] = cnt
+                        arc = f"{base}.mp3" if cnt == 1 else f"{base}_{cnt}.mp3"
+                        zf.write(src, arcname=arc)
+                data = buf.getvalue()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Disposition", 'attachment; filename="songs_selected.zip"')
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             except Exception as exc:
                 return self._send_json({"ok": False, "error": str(exc)}, 500)
 

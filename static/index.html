@@ -580,7 +580,7 @@
           <textarea id="songStylePrompt" rows="2" class="field text-xs leading-relaxed" placeholder="Mô tả phong cách nhạc (tiếng Anh chuẩn hơn)...">vietnamese pop ballad, deep male vocal, emotional, piano, modern beat</textarea>
         </div>
 
-        <div class="space-y-2">
+        <div id="songDurationBox" class="space-y-2">
           <span class="label-xs">Thời lượng</span>
           <div class="seg-group grid-cols-3" id="songDurationSeg">
             <button class="seg-btn py-1.5" data-dur="20">20 giây</button>
@@ -588,24 +588,40 @@
             <button class="seg-btn py-1.5" data-dur="60">60 giây</button>
           </div>
         </div>
+        <div id="songAutoDurNote" class="hidden text-[11.5px] text-cyan-300/90 flex items-center gap-1.5">
+          <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+          <span>Thời lượng tự động khớp theo file nhạc gốc</span>
+        </div>
 
-        <label class="flex items-center gap-2.5 cursor-pointer select-none text-xs text-zinc-200 p-3 rounded-xl bg-zinc-950/70 border border-white/[0.07]">
-          <input type="checkbox" id="songConvertAdam" checked class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
-          <span>Tự động đổi giọng hát sang Adam</span>
-          <span class="info-btn tip-right ml-auto" data-tip="Sau khi sáng tác xong bài hát, tự động tách giọng và đổi sang giọng Adam (mất thêm ~15 giây).">
-            <i data-lucide="info" class="w-3.5 h-3.5"></i>
-          </span>
-        </label>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="label-xs">Giọng hát</span>
+            <span class="info-btn tip-right" data-tip="Adam / Chị Google: tự động tách giọng bài vừa tạo và đổi sang giọng bạn chọn. AI gốc: giữ nguyên giọng ca sĩ ACE-Step (nhanh nhất).">
+              <i data-lucide="info" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+          <div class="seg-group grid-cols-3" id="songVoiceSeg">
+            <button class="seg-btn active py-1.5" data-song-voice="adam">Giọng Adam</button>
+            <button class="seg-btn py-1.5" data-song-voice="google">Chị Google</button>
+            <button class="seg-btn py-1.5" data-song-voice="original">AI gốc</button>
+          </div>
+        </div>
 
         <div class="flex items-center gap-2.5">
           <span class="text-xs text-zinc-400 shrink-0">Tên bài:</span>
           <input type="text" id="t2sOutputName" class="field" value="bai_hat_ai" placeholder="ten_bai_hat" />
         </div>
 
-        <button id="btnGenSongFromText" class="btn-white w-full justify-center py-2.5 text-[13px] mt-auto">
-          <i data-lucide="sparkles" class="w-4 h-4"></i>
-          <span>Tạo bài hát (RTX GPU)</span>
-        </button>
+        <div class="mt-auto pt-1 space-y-2.5">
+          <label class="flex items-center gap-2.5 cursor-pointer select-none text-xs text-zinc-300 hover:text-white">
+            <input type="checkbox" id="chkSingSaveHistory" checked class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+            <span>Lưu vào lịch sử</span>
+          </label>
+          <button id="btnGenSongFromText" class="btn-white w-full justify-center py-2.5 text-[13px]">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>Tạo bài hát (RTX GPU)</span>
+          </button>
+        </div>
       </aside>
     </div>
 
@@ -744,6 +760,34 @@
         </div>
       </section>
     </div>
+
+    <!-- SINGING HISTORY TREE PANEL -->
+    <section class="w-full bg-studio-panel border border-white/[0.08] rounded-2xl overflow-hidden shadow-xl shrink-0" id="singHistoryPanel">
+      <div class="px-5 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-xs">
+          <span class="font-semibold text-white">Lịch sử bài hát</span>
+          <span id="singHistoryCount" class="text-zinc-500 tabular-nums">(0)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnSingHistDeleteSel" class="btn-ghost hidden text-rose-400 hover:text-rose-300">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Xóa</span>
+          </button>
+          <button id="btnSingHistSaveFolder" class="btn-secondary hidden" data-tip="Lưu các bài hát đã chọn vào D:\AUTO\fileSave theo ngày">
+            <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
+            <span>Lưu vào fileSave</span>
+          </button>
+          <button id="btnSingHistDownloadSel" class="hidden inline-flex items-center gap-1.5 py-1.5 px-3.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold transition-colors">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span id="btnSingHistDownloadLabel">Tải đã chọn</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="singHistoryList" class="p-3 space-y-2 max-h-[520px] overflow-y-auto">
+        <div class="py-5 text-center text-xs text-zinc-500">Chưa có bài hát nào trong lịch sử.</div>
+      </div>
+    </section>
   </main>
 
   <!-- TAB 3: PAYOS QR & VA GENERATOR -->
