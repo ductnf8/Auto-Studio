@@ -669,23 +669,32 @@
         </div>
       </section>
 
-      <!-- Step 2: Convert Singing Voice to Adam & Mix -->
+      <!-- Step 2: Convert Singing Voice to Adam / Google & Mix -->
       <section class="p-6 flex flex-col gap-4 bg-studio-bg/40">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <span class="text-sm font-semibold text-white">2. Đổi giọng hát sang Adam &amp; Mix</span>
-            <span class="info-btn tip-right" data-tip="Cover nguyên lời: dùng giọng ca sĩ vừa tách. Nhạc chế lời mới: tải file bạn tự hát nháp lời chế lên để đổi sang giọng Adam và ghép vào Beat.">
+            <span class="text-sm font-semibold text-white">2. Đổi giọng hát &amp; Mix nhạc</span>
+            <span class="info-btn tip-right" data-tip="Cover nguyên lời: dùng giọng ca sĩ vừa tách. Nhạc chế lời mới: tải file hát nháp lời chế của bạn lên để đổi giọng và ghép vào Beat gốc.">
               <i data-lucide="info" class="w-3.5 h-3.5"></i>
             </span>
           </div>
           <span class="text-[11px] text-zinc-500">Seed-VC 44kHz</span>
         </div>
 
-        <div class="space-y-2">
-          <span class="label-xs">Nguồn giọng hát</span>
-          <div class="seg-group grid-cols-2" id="singSourceSeg">
-            <button class="seg-btn active py-2" data-sing-src="separated">Giọng vừa tách (Cover)</button>
-            <button class="seg-btn py-2" data-sing-src="custom">File hát nháp (Lời chế)</button>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <span class="label-xs">Nguồn giọng hát</span>
+            <div class="seg-group grid-cols-2" id="singSourceSeg">
+              <button class="seg-btn active py-1.5" data-sing-src="separated">Giọng tách</button>
+              <button class="seg-btn py-1.5" data-sing-src="custom">File nháp</button>
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <span class="label-xs">Đổi sang giọng</span>
+            <div class="seg-group grid-cols-2" id="coverVoiceSeg">
+              <button class="seg-btn active py-1.5" data-cover-voice="adam">Giọng Adam</button>
+              <button class="seg-btn py-1.5" data-cover-voice="google">Chị Google</button>
+            </div>
           </div>
         </div>
 
@@ -748,7 +757,7 @@
 
         <button id="btnConvertSing" class="btn-white w-full justify-center py-2.5 text-[13px] mt-auto">
           <i data-lucide="sparkles" class="w-4 h-4"></i>
-          <span>Tạo bài hát giọng Adam</span>
+          <span>Tạo bài hát Cover</span>
         </button>
 
         <div id="singResultBox" class="hidden flex items-center gap-3 p-3 rounded-xl bg-zinc-950 border border-white/[0.08]">

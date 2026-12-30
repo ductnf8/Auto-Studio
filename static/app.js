@@ -2579,6 +2579,7 @@
   let singCustomVocalFile = null;
   let singJobId = null;
   let singVocalSource = "separated";
+  let coverTargetVoice = "adam";
 
   function readFileAsDataUrl(file) {
     return new Promise((resolve, reject) => {
@@ -2610,6 +2611,14 @@
       b.classList.add("active");
       singVocalSource = b.dataset.singSrc;
       singCustomVocalBox.classList.toggle("hidden", singVocalSource !== "custom");
+    })
+  );
+
+  document.querySelectorAll("#coverVoiceSeg .seg-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#coverVoiceSeg .seg-btn").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      coverTargetVoice = b.dataset.coverVoice;
     })
   );
 
@@ -2673,18 +2682,19 @@
       return;
     }
     btnConvertSing.disabled = true;
-    btnConvertSing.textContent = "Đang đổi giọng Adam (GPU)...";
+    btnConvertSing.textContent = `Đang đổi sang giọng ${coverTargetVoice === "google" ? "Chị Google" : "Adam"} (GPU)...`;
     try {
       const body = {
         jobId: singJobId || "",
         vocalSource: singVocalSource,
+        voiceMode: coverTargetVoice,
         pitchShift: Number(singPitchEl.value),
         autoF0: document.getElementById("singAutoF0").checked,
         mixBeat: document.getElementById("singMixBeat").checked,
         vocalDb: Number(singVocalDbEl.value),
         beatDb: Number(singBeatDbEl.value),
         reverb: document.getElementById("singReverb").checked,
-        outputName: document.getElementById("singOutputName").value.trim() || "adam_cover",
+        outputName: document.getElementById("singOutputName").value.trim() || "ai_cover",
       };
       if (singVocalSource === "custom") {
         body.customVocalData = await readFileAsDataUrl(singCustomVocalFile);
@@ -2711,7 +2721,7 @@
       showToast("Lỗi kết nối khi đổi giọng hát");
     } finally {
       btnConvertSing.disabled = false;
-      btnConvertSing.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i><span>Tạo bài hát giọng Adam</span>`;
+      btnConvertSing.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i><span>Tạo bài hát Cover</span>`;
       if (window.lucide) lucide.createIcons();
     }
   });

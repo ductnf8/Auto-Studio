@@ -897,8 +897,8 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                     target_voice=target_voice,
                     out_wav=adam_vocal_wav,
                     pitch_shift=pitch_shift,
-                    auto_f0=True,
-                    diffusion_steps=25,
+                    auto_f0=auto_f0,
+                    diffusion_steps=35,
                 )
 
                 beat_wav = (job_dir / "beat.wav") if (mix_beat and (job_dir / "beat.wav").is_file()) else None
