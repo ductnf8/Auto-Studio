@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 
 import imageio_ffmpeg
+import numpy as np
+import soundfile as sf
 
 BASE_DIR = Path(__file__).resolve().parent
 SEED_VC_DIR = BASE_DIR / "seed_vc"
@@ -14,28 +16,53 @@ VOICES_DIR = BASE_DIR / "voices"
 def _ffmpeg_env():
     env = os.environ.copy()
     env["HF_HUB_DISABLE_XET"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
     ffmpeg_dir = str(Path(ffmpeg_exe).parent)
     if ffmpeg_dir not in env.get("PATH", ""):
         env["PATH"] = ffmpeg_dir + os.pathsep + env.get("PATH", "")
-    # Ensure standard 'ffmpeg.exe' alias exists if needed
     return ffmpeg_exe, env
 
 
-def _to_wav(src: Path, dst_wav: Path, sr: int = 44100, channels: int = 2):
+def _run_cmd(cmd, cwd=None, env=None):
+    return subprocess.run(
+        cmd,
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+
+def _to_wav(src: Path, dst_wav: Path, sr: int = 44100, channels: int = 2, max_sec: float | None = None):
     ffmpeg_exe, env = _ffmpeg_env()
-    cmd = [ffmpeg_exe, "-y", "-i", str(src), "-ac", str(channels), "-ar", str(sr), str(dst_wav)]
-    res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    cmd = [ffmpeg_exe, "-y", "-i", str(src)]
+    if max_sec is not None:
+        cmd.extend(["-t", str(float(max_sec))])
+    cmd.extend(["-ac", str(channels), "-ar", str(sr), str(dst_wav)])
+    res = _run_cmd(cmd, env=env)
     if res.returncode != 0:
-        raise RuntimeError(f"FFmpeg convert failed: {res.stderr[-240:]}")
+        raise RuntimeError(f"FFmpeg convert failed: {(res.stderr or '')[-240:]}")
 
 
 def _to_mp3(src_wav: Path, dst_mp3: Path):
     ffmpeg_exe, env = _ffmpeg_env()
     cmd = [ffmpeg_exe, "-y", "-i", str(src_wav), "-codec:a", "libmp3lame", "-qscale:a", "2", str(dst_mp3)]
-    res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    res = _run_cmd(cmd, env=env)
     if res.returncode != 0:
-        raise RuntimeError(f"FFmpeg mp3 failed: {res.stderr[-240:]}")
+        raise RuntimeError(f"FFmpeg mp3 failed: {(res.stderr or '')[-240:]}")
+
+
+def _audio_rms(wav_path: Path) -> float:
+    try:
+        data, _ = sf.read(str(wav_path))
+        if data.size == 0:
+            return 0.0
+        return float(np.sqrt(np.mean(np.square(data, dtype=np.float64))))
+    except Exception:
+        return 0.0
 
 
 def separate_song(input_audio: Path, job_dir: Path) -> tuple[Path, Path]:
@@ -53,9 +80,9 @@ def separate_song(input_audio: Path, job_dir: Path) -> tuple[Path, Path]:
         "-o", str(demucs_out),
         str(src_wav),
     ]
-    res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    res = _run_cmd(cmd, env=env)
     if res.returncode != 0:
-        raise RuntimeError(f"Demucs tách beat lỗi: {(res.stderr or res.stdout)[-300:]}")
+        raise RuntimeError(f"Demucs tách beat lỗi: {(res.stderr or res.stdout or '')[-300:]}")
 
     stem_dir = demucs_out / "htdemucs" / src_wav.stem
     vocals_wav = stem_dir / "vocals.wav"
@@ -110,9 +137,9 @@ def convert_singing_voice(
         "--diffusion-steps", str(int(diffusion_steps)),
         "--fp16", "True",
     ]
-    res = subprocess.run(cmd, cwd=str(SEED_VC_DIR), env=env, capture_output=True, text=True)
+    res = _run_cmd(cmd, cwd=str(SEED_VC_DIR), env=env)
     if res.returncode != 0:
-        raise RuntimeError(f"Seed-VC đổi giọng hát lỗi: {(res.stderr or res.stdout)[-350:]}")
+        raise RuntimeError(f"Seed-VC đổi giọng hát lỗi: {(res.stderr or res.stdout or '')[-350:]}")
 
     wavs = sorted(vc_out_dir.glob("*.wav"), key=lambda p: p.stat().st_mtime, reverse=True)
     if not wavs:
@@ -130,12 +157,11 @@ def mix_vocal_and_beat(
     beat_db: float = -1.5,
     reverb: bool = True,
 ) -> Path:
-    """Mix converted Adam vocals with instrumental beat + optional studio reverb."""
+    """Mix converted vocals with instrumental beat + optional studio reverb."""
     ffmpeg_exe, env = _ffmpeg_env()
 
     v_filters = [f"volume={vocal_db:+.1f}dB", "highpass=f=80"]
     if reverb:
-        # Subtle warm studio vocal reverb
         v_filters.append("aecho=0.8:0.85:45|75:0.22|0.12")
     v_chain = ",".join(v_filters)
 
@@ -162,9 +188,9 @@ def mix_vocal_and_beat(
             "-codec:a", "libmp3lame", "-qscale:a", "2",
             str(out_mp3),
         ]
-    res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    res = _run_cmd(cmd, env=env)
     if res.returncode != 0:
-        raise RuntimeError(f"FFmpeg mix nhạc lỗi: {res.stderr[-240:]}")
+        raise RuntimeError(f"FFmpeg mix nhạc lỗi: {(res.stderr or '')[-240:]}")
     return out_mp3
 
 
@@ -201,55 +227,72 @@ def generate_song_from_text(
     ref_audio_path: Path | None = None,
     ref_strength: float = 0.55,
 ) -> Path:
-    """Generate a full song (melody + singing + beat) locally using ACE-Step on RTX GPU,
-    using FlowEdit when a reference MP3/MP4 song is provided,
-    and optionally convert the singing voice to Adam or Google via Demucs + Seed-VC."""
+    """Generate a full song locally via ACE-Step (FlowEdit when ref audio is given),
+    optionally convert vocals to Adam or Google via Demucs + Seed-VC, and clean temp WAVs."""
     job_dir.mkdir(parents=True, exist_ok=True)
     raw_wav = job_dir / "acestep_raw.wav"
+    lyrics_file = job_dir / "lyrics.txt"
+    lyrics_file.write_text(lyrics.strip(), encoding="utf-8")
     _, env = _ffmpeg_env()
 
     ref_wav_arg = ""
     if ref_audio_path is not None and ref_audio_path.is_file():
         ref_wav = job_dir / "ref_music.wav"
-        _to_wav(ref_audio_path, ref_wav, sr=44100, channels=2)
+        # Convert to ACE-Step's native 48kHz stereo, capped at 120s for safe 8GB VRAM
+        _to_wav(ref_audio_path, ref_wav, sr=48000, channels=2, max_sec=120.0)
         ref_wav_arg = str(ref_wav)
 
     runner = BASE_DIR / "ace_step_runner.py"
     cmd = [
         sys.executable, str(runner),
         "--prompt", style_prompt.strip() or "vietnamese pop, male vocal, emotional, melodic",
-        "--lyrics", lyrics.strip(),
+        "--lyrics_file", str(lyrics_file),
         "--duration", str(float(duration)),
         "--steps", str(int(steps)),
         "--ref_audio", ref_wav_arg,
         "--ref_strength", str(float(ref_strength)),
         "--output", str(raw_wav),
     ]
-    res = subprocess.run(cmd, cwd=str(BASE_DIR), env=env, capture_output=True, text=True)
+    res = _run_cmd(cmd, cwd=str(BASE_DIR), env=env)
     if res.returncode != 0 or not raw_wav.is_file():
-        raise RuntimeError(f"ACE-Step tạo bài hát lỗi: {(res.stderr or res.stdout)[-400:]}")
+        raise RuntimeError(f"ACE-Step tạo bài hát lỗi: {(res.stderr or res.stdout or '')[-400:]}")
 
-    target_voice = get_target_voice_path(voice_mode)
-    if target_voice is None:
-        _to_mp3(raw_wav, out_mp3)
+    try:
+        target_voice = get_target_voice_path(voice_mode)
+        if target_voice is None:
+            _to_mp3(raw_wav, out_mp3)
+            return out_mp3
+
+        separate_song(raw_wav, job_dir)
+        # Skip Seed-VC if Demucs found virtually no vocals (prevents converting silence to noise)
+        if _audio_rms(job_dir / "vocals.wav") < 0.003:
+            _to_mp3(raw_wav, out_mp3)
+            return out_mp3
+
+        converted_vocal = job_dir / "converted_vocal.wav"
+        convert_singing_voice(
+            source_vocal=job_dir / "vocals.wav",
+            target_voice=target_voice,
+            out_wav=converted_vocal,
+            pitch_shift=pitch_shift,
+            auto_f0=True,
+            diffusion_steps=25,
+        )
+        mix_vocal_and_beat(
+            vocal_wav=converted_vocal,
+            beat_path=job_dir / "beat.wav",
+            out_mp3=out_mp3,
+            vocal_db=1.0,
+            beat_db=-1.5,
+            reverb=True,
+        )
         return out_mp3
-
-    separate_song(raw_wav, job_dir)
-    converted_vocal = job_dir / "converted_vocal.wav"
-    convert_singing_voice(
-        source_vocal=job_dir / "vocals.wav",
-        target_voice=target_voice,
-        out_wav=converted_vocal,
-        pitch_shift=pitch_shift,
-        auto_f0=True,
-        diffusion_steps=25,
-    )
-    mix_vocal_and_beat(
-        vocal_wav=converted_vocal,
-        beat_path=job_dir / "beat.wav",
-        out_mp3=out_mp3,
-        vocal_db=1.0,
-        beat_db=-1.5,
-        reverb=True,
-    )
-    return out_mp3
+    finally:
+        # Clean up large temporary WAV/JSON files to save disk space (keep final MP3)
+        for p in job_dir.iterdir():
+            if p.resolve() == out_mp3.resolve():
+                continue
+            if p.is_file():
+                p.unlink(missing_ok=True)
+            elif p.is_dir():
+                shutil.rmtree(p, ignore_errors=True)

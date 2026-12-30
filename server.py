@@ -885,18 +885,19 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                     if not src_vocal.is_file():
                         return self._send_json({"ok": False, "error": "Hãy tách beat bài hát ở Bước 1 trước, hoặc tải file hát nháp của bạn."}, 400)
 
-                target_voice = VOICES_DIR / "adam.wav"
-                if not target_voice.is_file():
-                    return self._send_json({"ok": False, "error": "Không tìm thấy giọng mẫu adam.wav."}, 400)
-
                 import singing_ai
+                voice_mode = (payload.get("voiceMode") or "adam").strip().lower()
+                target_voice = singing_ai.get_target_voice_path(voice_mode)
+                if target_voice is None:
+                    return self._send_json({"ok": False, "error": "Không tìm thấy file giọng mẫu."}, 400)
+
                 adam_vocal_wav = job_dir / "adam_vocal.wav"
                 singing_ai.convert_singing_voice(
                     source_vocal=src_vocal,
                     target_voice=target_voice,
                     out_wav=adam_vocal_wav,
                     pitch_shift=pitch_shift,
-                    auto_f0=auto_f0,
+                    auto_f0=True,
                     diffusion_steps=25,
                 )
 
@@ -910,10 +911,29 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                     beat_db=beat_db,
                     reverb=reverb,
                 )
+                rel_path = f"{job_id}/{final_mp3.name}"
+                rel_url = f"/sing-file/{rel_path}"
+
+                now = datetime.now()
+                target_date = (now + timedelta(days=1)) if now.hour >= 18 else now
+                voice_label = "Chị Google" if voice_mode == "google" else "Adam"
+                s_items = _load_sing_history()
+                s_items.insert(0, {
+                    "id": f"cv_{datetime.now().strftime('%Y%m%d_%H%M%S')}",
+                    "relPath": rel_path,
+                    "displayName": final_mp3.name,
+                    "baseName": out_name,
+                    "voiceLabel": f"Cover • {voice_label}",
+                    "preview": out_name,
+                    "dateLabel": target_date.strftime("%d/%m/%Y"),
+                    "url": rel_url,
+                })
+                _save_sing_history(s_items[:100])
+
                 return self._send_json({
                     "ok": True,
                     "filename": final_mp3.name,
-                    "url": f"/sing-file/{job_id}/{final_mp3.name}",
+                    "url": rel_url,
                 })
             except Exception as exc:
                 return self._send_json({"ok": False, "error": str(exc)}, 500)

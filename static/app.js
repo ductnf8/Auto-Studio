@@ -2704,6 +2704,7 @@
         singResultDownload.download = data.filename;
         singResultBox.classList.remove("hidden");
         singResultPlayer.play().catch(() => {});
+        await loadSingHistory();
         showToast(`Hoàn tất: ${data.filename}`);
       }
     } catch (_) {
