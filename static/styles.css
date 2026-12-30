@@ -300,6 +300,11 @@ input[type="range"]::-webkit-slider-thumb:hover {
   transform: none;
 }
 
+/* Guarantee .hidden always overrides Tailwind flex/grid/inline-flex */
+.hidden {
+  display: none !important;
+}
+
 /* Show flex when unhidden on audio / qr / sing tab */
 #tabAudio:not(.hidden),
 #tabQr:not(.hidden),
