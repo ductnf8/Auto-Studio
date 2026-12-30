@@ -2464,6 +2464,12 @@
   const savedLyrics = localStorage.getItem("tt_song_lyrics");
   if (savedLyrics !== null) songLyricsEl.value = savedLyrics;
   songLyricsEl.addEventListener("input", () => localStorage.setItem("tt_song_lyrics", songLyricsEl.value));
+  const t2sSrcLyricsEl = document.getElementById("t2sSrcLyrics");
+  if (t2sSrcLyricsEl) {
+    const savedSrcLyrics = localStorage.getItem("tt_song_src_lyrics");
+    if (savedSrcLyrics !== null) t2sSrcLyricsEl.value = savedSrcLyrics;
+    t2sSrcLyricsEl.addEventListener("input", () => localStorage.setItem("tt_song_src_lyrics", t2sSrcLyricsEl.value));
+  }
 
   document.querySelectorAll("#singModeSeg .seg-btn").forEach((b) =>
     b.addEventListener("click", () => {
@@ -2526,6 +2532,7 @@
       if (t2sRefAudioFile) {
         body.refAudioData = await readFileAsDataUrl(t2sRefAudioFile);
         body.refAudioName = t2sRefAudioFile.name;
+        body.srcLyrics = (t2sSrcLyricsEl?.value || "").trim();
       }
       const res = await fetch("/api/sing/text-to-song", {
         method: "POST",

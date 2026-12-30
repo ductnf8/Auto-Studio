@@ -716,6 +716,7 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                         ref_audio_path.write_bytes(base64.b64decode(b64))
 
                 import singing_ai
+                src_lyrics = str(payload.get("srcLyrics") or "").strip()
                 singing_ai.generate_song_from_text(
                     lyrics=lyrics,
                     style_prompt=style_prompt,
@@ -727,6 +728,7 @@ class AutoEditorHandler(SimpleHTTPRequestHandler):
                     pitch_shift=pitch_shift,
                     ref_audio_path=ref_audio_path,
                     ref_strength=ref_strength,
+                    src_lyrics=src_lyrics,
                 )
                 rel_path = f"{job_id}/{final_mp3.name}"
                 rel_url = f"/sing-file/{rel_path}"

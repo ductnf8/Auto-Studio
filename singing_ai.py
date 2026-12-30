@@ -225,7 +225,8 @@ def generate_song_from_text(
     voice_mode: str = "adam",
     pitch_shift: int = 0,
     ref_audio_path: Path | None = None,
-    ref_strength: float = 0.55,
+    ref_strength: float = 0.60,
+    src_lyrics: str = "",
 ) -> Path:
     """Generate a full song locally via ACE-Step (FlowEdit when ref audio is given),
     optionally convert vocals to Adam or Google via Demucs + Seed-VC, and clean temp WAVs."""
@@ -233,6 +234,11 @@ def generate_song_from_text(
     raw_wav = job_dir / "acestep_raw.wav"
     lyrics_file = job_dir / "lyrics.txt"
     lyrics_file.write_text(lyrics.strip(), encoding="utf-8")
+    src_lyrics_arg = ""
+    if src_lyrics and src_lyrics.strip():
+        src_lyrics_file = job_dir / "src_lyrics.txt"
+        src_lyrics_file.write_text(src_lyrics.strip(), encoding="utf-8")
+        src_lyrics_arg = str(src_lyrics_file)
     _, env = _ffmpeg_env()
 
     ref_wav_arg = ""
@@ -247,6 +253,7 @@ def generate_song_from_text(
         sys.executable, str(runner),
         "--prompt", style_prompt.strip() or "vietnamese pop, male vocal, emotional, melodic",
         "--lyrics_file", str(lyrics_file),
+        "--src_lyrics_file", src_lyrics_arg,
         "--duration", str(float(duration)),
         "--steps", str(int(steps)),
         "--ref_audio", ref_wav_arg,

@@ -1,15 +1,27 @@
 import argparse
 import os
+import re
+import unicodedata
 from pathlib import Path
 
 os.environ["HF_HUB_DISABLE_XET"] = "1"
 os.environ["PYTHONIOENCODING"] = "utf-8"
 
 
-def _normalize_lyrics(raw: str) -> str:
+def _strip_vi_diacritics(text: str) -> str:
+    text = text.replace("đ", "d").replace("Đ", "D")
+    nfkd = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in nfkd if not unicodedata.combining(ch))
+
+
+def _normalize_lyrics(raw: str, strip_diacritics: bool = False) -> str:
     txt = (raw or "").strip()
     if not txt:
         return "[instrumental]"
+    # Remove syllable-splitting hyphens inside words (e.g. "On-ly" -> "Only")
+    txt = re.sub(r"(?<=[A-Za-z])-(?=[A-Za-z])", "", txt)
+    if strip_diacritics:
+        txt = _strip_vi_diacritics(txt)
     low = txt.lower()
     if not any(tag in low for tag in ("[verse]", "[chorus]", "[bridge]", "[intro]", "[outro]", "[instrumental]")):
         txt = "[verse]\n" + txt
@@ -21,17 +33,23 @@ def main():
     parser.add_argument("--prompt", type=str, required=True)
     parser.add_argument("--lyrics", type=str, default="")
     parser.add_argument("--lyrics_file", type=str, default="")
+    parser.add_argument("--src_lyrics_file", type=str, default="")
     parser.add_argument("--duration", type=float, default=30.0)
     parser.add_argument("--steps", type=int, default=30)
     parser.add_argument("--ref_audio", type=str, default="")
-    parser.add_argument("--ref_strength", type=float, default=0.55)
+    parser.add_argument("--ref_strength", type=float, default=0.60)
     parser.add_argument("--output", type=str, required=True)
     args = parser.parse_args()
 
     raw_lyrics = args.lyrics
     if args.lyrics_file and Path(args.lyrics_file).is_file():
         raw_lyrics = Path(args.lyrics_file).read_text(encoding="utf-8")
-    lyrics = _normalize_lyrics(raw_lyrics)
+    lyrics = _normalize_lyrics(raw_lyrics, strip_diacritics=False)
+
+    raw_src_lyrics = ""
+    if args.src_lyrics_file and Path(args.src_lyrics_file).is_file():
+        raw_src_lyrics = Path(args.src_lyrics_file).read_text(encoding="utf-8").strip()
+    src_lyrics = _normalize_lyrics(raw_src_lyrics, strip_diacritics=True) if raw_src_lyrics else "[verse]\nOriginal song"
 
     from acestep.pipeline_ace_step import ACEStepPipeline
 
@@ -56,21 +74,26 @@ def main():
     if use_ref:
         import soundfile as sf
         eff_duration = min(120.0, max(5.0, float(sf.info(args.ref_audio).duration)))
-        strength = max(0.2, min(0.85, float(args.ref_strength)))
-        n_min = round(0.15 + strength * 0.25, 2)
-        n_max = round(0.92 - strength * 0.20, 2)
+        # FlowEdit lyric-only mode:
+        # - Steps [0 .. n_min) are SKIPPED -> locks original melody, beat & instruments.
+        # - Steps [n_min .. n_max=1.0) run FlowEdit (Vt_tar - Vt_src) -> swaps lyrics cleanly.
+        # - Never let n_max < 1.0, otherwise steps [n_max .. 1.0) fall into unguided generation.
+        strength = max(0.20, min(0.85, float(args.ref_strength)))
+        n_min = round(max(0.42, min(0.75, 0.35 + strength * 0.42)), 2)
+        n_max = 1.0
+        eff_steps = max(35, int(args.steps))
         pipe(
             task="edit",
             src_audio_path=args.ref_audio,
             audio_duration=eff_duration,
             prompt=args.prompt,
-            lyrics="[verse]\nOriginal song",
+            lyrics=src_lyrics,
             edit_target_prompt=args.prompt,
             edit_target_lyrics=lyrics,
             edit_n_min=n_min,
             edit_n_max=n_max,
-            infer_step=int(args.steps),
-            guidance_scale=12.0,
+            infer_step=eff_steps,
+            guidance_scale=15.0,
             scheduler_type="euler",
             save_path=args.output,
         )

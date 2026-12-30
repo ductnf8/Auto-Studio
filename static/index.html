@@ -559,12 +559,15 @@
               <i data-lucide="x" class="w-4 h-4"></i>
             </button>
           </div>
-          <div id="t2sRefStrengthRow" class="hidden space-y-1 pt-1">
-            <div class="flex items-center justify-between text-[11px]">
-              <span class="text-zinc-400">Độ bám nhạc gốc</span>
-              <span id="t2sRefStrengthVal" class="text-cyan-300 font-semibold tabular-nums">55%</span>
+          <div id="t2sRefStrengthRow" class="hidden space-y-2 pt-1">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-zinc-400">Độ bám nhạc gốc</span>
+                <span id="t2sRefStrengthVal" class="text-cyan-300 font-semibold tabular-nums">60%</span>
+              </div>
+              <input type="range" id="t2sRefStrength" min="20" max="85" step="5" value="60" />
             </div>
-            <input type="range" id="t2sRefStrength" min="20" max="85" step="5" value="55" />
+            <textarea id="t2sSrcLyrics" rows="2" class="field text-xs leading-relaxed" placeholder="Lời bài gốc (tùy chọn — dán vào để bám đúng nhịp & giai điệu)..."></textarea>
           </div>
         </div>
 
