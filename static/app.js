@@ -2202,6 +2202,7 @@
   const t2sRefStrengthEl = document.getElementById("t2sRefStrength");
   const t2sRefStrengthValEl = document.getElementById("t2sRefStrengthVal");
   const songDurationBox = document.getElementById("songDurationBox");
+  const songStyleBox = document.getElementById("songStyleBox");
   const songAutoDurNote = document.getElementById("songAutoDurNote");
   const chkSingSaveHistory = document.getElementById("chkSingSaveHistory");
   const singHistoryListEl = document.getElementById("singHistoryList");
@@ -2225,7 +2226,13 @@
       btnClearT2sRef.classList.remove("hidden");
       t2sRefStrengthRow.classList.remove("hidden");
       songDurationBox.classList.add("hidden");
+      if (songStyleBox) songStyleBox.classList.add("hidden");
       songAutoDurNote.classList.remove("hidden");
+      // Default to AI gốc when using a reference song so melody & lyrics stay cleanest
+      songVoiceMode = "original";
+      document.querySelectorAll("#songVoiceSeg .seg-btn").forEach((x) =>
+        x.classList.toggle("active", x.dataset.songVoice === "original")
+      );
     }
   });
 
@@ -2236,6 +2243,7 @@
     btnClearT2sRef.classList.add("hidden");
     t2sRefStrengthRow.classList.add("hidden");
     songDurationBox.classList.remove("hidden");
+    if (songStyleBox) songStyleBox.classList.remove("hidden");
     songAutoDurNote.classList.add("hidden");
   });
 

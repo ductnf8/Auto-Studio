@@ -82,13 +82,14 @@ def main():
         n_min = round(max(0.42, min(0.75, 0.35 + strength * 0.42)), 2)
         n_max = 1.0
         eff_steps = max(35, int(args.steps))
+        neutral_prompt = "keep original music, keep original beat and melody, vocal"
         pipe(
             task="edit",
             src_audio_path=args.ref_audio,
             audio_duration=eff_duration,
-            prompt=args.prompt,
+            prompt=neutral_prompt,
             lyrics=src_lyrics,
-            edit_target_prompt=args.prompt,
+            edit_target_prompt=neutral_prompt,
             edit_target_lyrics=lyrics,
             edit_n_min=n_min,
             edit_n_max=n_max,
